@@ -16,11 +16,13 @@ Yuqi Zhang (yz5072)
 1. [Tech stack](#tech-stack)
 2. [Build, run and test](#build-run-and-test)
 3. [API](#api)
-4. [Data model](#data-model)
-5. [Tools and configuration files](#tools-and-configuration-files)
-6. [Project structure](#project-structure)
-7. [Third-party code](#third-party-code)
-8. [AI usage](#ai-usage)
+4. [Client program](#client-program)
+5. [End-to-end tests](#end-to-end-tests)
+6. [Data model](#data-model)
+7. [Tools and configuration files](#tools-and-configuration-files)
+8. [Project structure](#project-structure)
+9. [Third-party code](#third-party-code)
+10. [AI usage](#ai-usage)
 
 ## Tech stack
 
@@ -306,6 +308,139 @@ statistics in one transaction under the metric's lock.
 | Sends an empty `points` array or more than 1000 points | `400`  | Batches must contain 1–1000 points |
 | Queries with `from` after `to`                         | `400`  | Empty, inverted ranges are rejected rather than silently returning nothing |
 
+## Client program
+
+`client/health_agent.py` is the server health monitoring agent from our proposal (Client 1).
+One agent runs on each server. It:
+
+- registers the server's metrics (`cpu_percent`, `mem_percent`) with **registerMetric** the
+  first time it starts;
+- takes a reading every few seconds and sends it with **submitDataPoints**; when the service
+  flags a reading it prints an `ALERT` line and appends it to a local alert log, which is where
+  a paging system would hook in;
+- prints the incident timeline with **queryAnomalies** (`timeline`) and statistics with
+  **getMetricSummary** (`summary`);
+- replays another detection rule over the stored readings with **updateDetectionRule** (`tune`),
+  as a dry run or applied with `--apply`.
+
+The agent is a separate program, not a front end for the service. It has its own job (sampling
+the machine, alerting, keeping readings while the service is unreachable and sending them
+later), shares no code with the service and only uses the HTTP API documented above. Any other
+service that implements these five operations would work: the agent's unit tests run against
+`client/tests/fake_service.py`, a second, in-memory implementation of the same API.
+
+### Build and run the client
+
+There is nothing to build. The agent needs Python 3.8 or later and no extra packages. On
+Windows type `python` (or `py -3`) instead of `python3`.
+
+```bash
+cd client
+python3 health_agent.py run --server web-01          # monitor this machine until Ctrl+C
+python3 health_agent.py timeline --server web-01     # anomalies of the last 24 hours
+python3 health_agent.py summary --server web-01 --bucket hour
+python3 health_agent.py tune --server web-01 --metric cpu_percent --method THRESHOLD --param upperBound=90
+python3 health_agent.py info --server web-01         # this installation's client ID and metric IDs
+```
+
+`run` reads the machine's real CPU and memory utilisation by default. With
+`--source file:samples/web-01.csv` it replays recorded readings instead (one row per reading),
+which is what the tests and the demo use because the outcome is known in advance.
+`--interval` sets the seconds between readings. All options and exit codes are in
+[`client/README.md`](client/README.md).
+
+### Connect the client to the service in the cloud
+
+The deployed service is at `https://pulseguard-clp4cuzikq-uk.a.run.app`. Pass it with
+`--base-url` or set it once per terminal:
+
+```bash
+export PULSEGUARD_URL=https://pulseguard-clp4cuzikq-uk.a.run.app
+python3 health_agent.py run --server web-01 --source file:samples/web-01.csv --interval 2
+```
+
+Without either, the agent talks to a local service at `http://localhost:8080`.
+
+To try the client without installing anything, open [Google Cloud Shell](https://shell.cloud.google.com)
+(Python is preinstalled) and run:
+
+```bash
+git clone https://github.com/yuqiz7/PulseGuard.git && cd PulseGuard/client
+export PULSEGUARD_URL=https://pulseguard-clp4cuzikq-uk.a.run.app
+python3 health_agent.py run --server my-server --source file:samples/web-01.csv --interval 1
+python3 health_agent.py timeline --server my-server
+```
+
+### Multiple client instances
+
+Any number of agents can use the service at the same time from different machines. The service
+tells them apart by the `X-Client-Id` header:
+
+- Every request must carry `X-Client-Id`; a request without it is rejected with `401`.
+- registerMetric stores the caller's ID with the metric (`metric.client_id`). Every data point
+  and anomaly belongs to exactly one metric, so everything the service stores can be traced
+  back to the instance that sent it.
+- Every other operation looks the metric up by metric ID **and** client ID. An instance that
+  uses another instance's metric ID gets `404`, so instances cannot read or change each other's
+  data. Two instances may use the same metric name; each gets its own metric.
+
+The agent creates its ID the first time it starts: `health-agent-<server name>-<6 random hex
+digits>`, for example `health-agent-web-01-3f9a2c`. It keeps the ID, together with the metric
+IDs returned by registerMetric, in `~/.pulseguard-agent/<server name>.json`. So:
+
+- two machines get two different IDs, even if both use the same `--server` name;
+- an instance keeps its ID and its metrics when it is restarted;
+- two instances on one machine need different `--server` names (or different `--state-dir`
+  folders);
+- `--client-id` sets the ID by hand for a new installation.
+
+The service has no operation to look up a metric by name, which is why the agent keeps the
+metric IDs in that file. Concurrent requests are safe because each batch runs in one
+transaction that locks the metric's statistics row (see [Data model](#data-model)).
+
+### Client unit tests
+
+```bash
+python3 -m unittest discover -s client/tests -v
+```
+
+48 tests, run in CI. They replace the service with the in-memory test double
+`client/tests/fake_service.py`, so they need neither a running service nor a network.
+
+## End-to-end tests
+
+The end-to-end tests run the real client against a running service and check both what the
+client prints and what the service stored.
+
+**Automated:** `client/e2e/run_e2e.py` starts the agent as separate processes, exactly as an
+operator would. Inputs are the recorded readings in `client/samples/`, so every expected value
+is fixed. Each run creates new client IDs, so it can be repeated against the same database.
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=h2            # terminal 1: start the service
+python3 client/e2e/run_e2e.py --base-url http://localhost:8080  # terminal 2
+python3 client/e2e/run_e2e.py --base-url https://pulseguard-clp4cuzikq-uk.a.run.app --report e2e-report.txt
+```
+
+CI runs it on every pull request after the Postman collections.
+
+| Test | Input | Expected outcome |
+|---|---|---|
+| Run registers metrics and alerts | `run` with `web-01.csv` (24 readings, CPU reading 18 is 97) | 2 metrics registered, 48 values delivered, exactly one `ANOMALY` (CPU 97), one line in the alert log |
+| Timeline | `timeline` | 1 CPU anomaly with value 97, method `ZSCORE`, score above 3; 0 memory anomalies |
+| Summary | `summary --bucket hour` | count 24, 1 anomaly, min 27, max 97, mean 35.67; bucket counts add up to 24 |
+| Rule dry run | `tune --method THRESHOLD --param upperBound=35` | `applied` false, anomalies would go from 1 to 8, 7 readings change, stored anomalies still 1 |
+| Rule applied | same with `--apply` | stored anomalies are the 8 readings above 35, all `THRESHOLD` |
+| Restart | `run` with `web-01-later.csv` (5 readings) | no new registration, 0 anomalies (35 is not above 35), summary count 29 |
+| Invalid rule | `tune --method EWMA --param alpha=2` | service answers `400`; client exits with code 1 and shows the message |
+| Two instances at the same time | `web-01.csv` and `web-02.csv` started together from two state folders | different client IDs; web-01 has 1 CPU anomaly, web-02 has 1 memory anomaly (94); web-02 gets `404` for web-01's metric ID in `timeline`, `summary` and `tune` |
+| Same server name on two machines | both called `web-01` | two client IDs, separate metric IDs, each summary counts only its own 24 readings |
+| Service unreachable | `run` against a closed port | exit code 3, `Cannot reach the service` |
+
+**By hand:** [`client/e2e/CHECKLIST.md`](client/e2e/CHECKLIST.md) is the same session as a
+17-step checklist for two machines against the deployed service, with the exact command and the
+expected result for every step.
+
 ## Data model
 
 | Table               | Columns                                                                                              |
@@ -331,9 +466,12 @@ so concurrent batches for the same metric are processed one at a time.
 | Mocking                     | Mockito                                        | `pom.xml` (spring-boot-starter-test)       |
 | Repository tests            | Spring `@DataJpaTest` with in-memory H2        | `src/test/resources/application.properties` |
 | API tests                   | Postman (run headless with Newman)             | `postman/PulseGuard.postman_collection.json` |
+| Client program              | Python 3 (standard library only)               | `client/health_agent.py`                   |
+| Client unit tests           | Python `unittest` with an in-memory test double of the API | `client/tests/`                |
+| End-to-end tests            | Python `unittest` driving the client against a running service; manual checklist | `client/e2e/run_e2e.py`, `client/e2e/CHECKLIST.md` |
 | Branch coverage             | JaCoCo                                         | `pom.xml`; report: `reports/jacoco/index.html` |
 | Style checker               | Checkstyle, Google Java Style (`google_checks.xml`) | `pom.xml`; report: `reports/checkstyle-result.xml` |
-| Continuous integration      | GitHub Actions: `./mvnw verify`, then the Postman collection against a running service | `.github/workflows/ci.yml` |
+| Continuous integration      | GitHub Actions: `./mvnw verify` and the client unit tests, then the Postman collections and the end-to-end tests against a running service | `.github/workflows/ci.yml` |
 | Local database              | PostgreSQL 16 in Docker                        | `docker-compose.yml`                       |
 | Container image             | Docker (multi-stage: Maven Wrapper build, JRE runtime) | `Dockerfile`, `.dockerignore`      |
 | Hosting                     | GCP Cloud Run + Cloud SQL for PostgreSQL       | see [Deploy to Google Cloud](#deploy-to-google-cloud-cloud-run--cloud-sql) |
@@ -356,6 +494,11 @@ src/main/java/edu/columbia/pulseguard/
                                client/ownership checks
 src/test/java/...              Tests, mirroring the main package structure
 postman/                       API test collection (CI) and demo collection
+client/                        Client program (server health agent)
+  health_agent.py              The agent
+  samples/                     Recorded readings used by the tests and the demo
+  tests/                       Unit tests and the in-memory test double of the API
+  e2e/                         End-to-end tests (run_e2e.py) and the manual checklist
 Dockerfile                     Container image used by Cloud Run
 ```
 
@@ -369,13 +512,18 @@ as declared in `pom.xml`. The Maven Wrapper scripts (`mvnw`, `mvnw.cmd`,
 ## AI usage
 
 Code generated or debugged with AI, including test code, is marked with a comment directly above
-the class:
+the class (Java) or at the top of the file (Python, Dockerfile):
 
 ```java
 // AI-generated: <tool>
 ```
 
+```python
+# AI-generated: <tool>
+```
+
 | Member     | Tool               | Purpose | Representative prompts | Tokens |
 |------------|--------------------|---------|------------------------|--------|
+| Yuqi Zhang | Claude (claude.ai) | Iteration 2: generated the client program (`client/health_agent.py`), its unit tests and test double, the end-to-end tests and checklist, and the CI steps that run them; reviewed and run through CI (unit and end-to-end tests) before merging | "Check our repo against the second iteration rubric and build the missing client: the server health agent from our proposal, with unit tests and end-to-end tests" | Counted at the iteration-2 tag |
 | Yuqi Zhang | Claude (claude.ai) | T3: Cloud Run deployment (`Dockerfile`, Cloud SQL connector, deployment steps) and the demo Postman collection; reviewed and verified against the deployed service | "Deploy PulseGuard to Cloud Run with Cloud SQL and write a demo that shows it serving several unrelated client backends" | Counted at Iteration 2 |
 | Yuqi Zhang | Claude (claude.ai) | Generated the initial code from our T2 plan (build setup, entities, repositories, detection engine, endpoints, tests, CI, Postman collection, API docs); reviewed, ran through CI and fixed failing tests before merging | "Implement Area N of our T2 plan following Google Java Style, with unit, repository and API tests" | ≈111M total (≈0.4M output; most of the rest is the conversation context re-read on each turn) |
