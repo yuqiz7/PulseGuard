@@ -68,4 +68,27 @@ class SummaryCalculatorTest {
     assertThat(stats.trendPerHour()).isNull();
     assertThat(stats.stddev()).isZero();
   }
+
+  @Test
+  void pointsAtTheSameInstantHaveNoTrend() {
+    SummaryStats stats = SummaryCalculator.summarize(List.of(
+        point(1, 3.0, true), point(1, 5.0, true)));
+
+    assertThat(stats.count()).isEqualTo(2);
+    assertThat(stats.trendPerHour()).isNull();
+    assertThat(stats.mean()).isCloseTo(4.0, within(1e-9));
+    assertThat(stats.anomalyRate()).isCloseTo(1.0, within(1e-9));
+  }
+
+  @Test
+  void handlesNegativeValuesAndNoAnomalies() {
+    SummaryStats stats = SummaryCalculator.summarize(List.of(
+        point(0, -4.0, false), point(1, -2.0, false)));
+
+    assertThat(stats.min()).isEqualTo(-4.0);
+    assertThat(stats.max()).isEqualTo(-2.0);
+    assertThat(stats.anomalies()).isZero();
+    assertThat(stats.anomalyRate()).isZero();
+    assertThat(stats.trendPerHour()).isCloseTo(2.0, within(1e-9));
+  }
 }
