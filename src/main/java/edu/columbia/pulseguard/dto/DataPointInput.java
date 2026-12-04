@@ -2,6 +2,7 @@ package edu.columbia.pulseguard.dto;
 
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 // AI-generated: Claude (Anthropic)
 /**
@@ -11,4 +12,17 @@ import java.time.Instant;
  * @param value the numeric value
  */
 public record DataPointInput(@NotNull Instant timestamp, @NotNull Double value) {
+
+  /**
+   * Drops digits finer than a microsecond, which the database cannot store, so that the order
+   * check compares the same timestamp that is saved.
+   *
+   * @param timestamp the timestamp sent by the client
+   * @param value the numeric value
+   */
+  public DataPointInput {
+    if (timestamp != null) {
+      timestamp = timestamp.truncatedTo(ChronoUnit.MICROS);
+    }
+  }
 }

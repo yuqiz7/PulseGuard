@@ -118,6 +118,19 @@ class PostgresPersistenceTest {
   }
 
   @Test
+  void timestampsThatDifferBelowOneMicrosecondCannotBeStoredTwice() throws Exception {
+    long metricId = registerThreshold(30);
+    String timestamp = "2026-10-01T00:00:00.123456100Z";
+
+    submit(metricId, point(timestamp, 25))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.results[0].timestamp").value("2026-10-01T00:00:00.123456Z"));
+    submit(metricId, point(timestamp, 25)).andExpect(status().isConflict());
+
+    assertThat(count("data_point", metricId)).isEqualTo(1);
+  }
+
+  @Test
   void applyingNewRuleReplacesStoredAnomalies() throws Exception {
     long metricId = registerThreshold(30);
     submit(metricId, point("2026-10-01T00:00:00Z", 25), point("2026-10-01T00:01:00Z", 35))
