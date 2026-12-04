@@ -49,6 +49,7 @@ public class Anomaly {
 
   /** Required by JPA. */
   protected Anomaly() {
+    // Hibernate creates entities through this constructor and then sets the fields.
   }
 
   /**

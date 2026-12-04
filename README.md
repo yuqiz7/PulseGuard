@@ -48,14 +48,39 @@ On Windows use `mvnw.cmd` instead of `./mvnw` in all commands below.
 Runs all unit and repository tests against an in-memory H2 database (no PostgreSQL needed) and
 writes the branch coverage report to `target/site/jacoco/index.html`.
 
-### Full check (tests + style)
+### Full check (tests + style + static analysis)
 
 ```bash
 ./mvnw clean verify
 ```
 
-Runs the tests, then Checkstyle; the build fails on any style violation. Run this before opening
-a pull request.
+Runs the tests, then Checkstyle, then PMD; the build fails on any style or static analysis
+violation. Run this before opening a pull request.
+
+### Static analysis (PMD)
+
+```bash
+./mvnw pmd:check        # PMD only; the report is written to target/pmd.xml
+```
+
+PMD checks the main sources with the rules in `config/pmd/ruleset.xml`: the error-prone, best
+practices, performance, multithreading and security categories, the complexity rules from the
+design category, and two rules Checkstyle does not have. CI runs it as part of `./mvnw verify`
+and uploads the report as the `pmd-report` artifact.
+
+The first run reported 24 violations (`reports/pmd/before.txt`, `reports/pmd/before.html`). After
+the changes below it reports none (`reports/pmd/after.html`).
+
+| Rule | Count | What we did |
+|---|---|---|
+| CyclomaticComplexity, CognitiveComplexity, NPathComplexity | 8 | Split the long methods in `ZscoreDetector`, `EwmaDetector`, `ThresholdDetector` and `RuleValidator` into smaller named helpers; behaviour is unchanged and the existing tests pass |
+| UncommentedEmptyConstructor | 4 | Commented why the JPA entities need an empty constructor |
+| AvoidLiteralsInIfCondition | 4 | Named the minimum window size (2) as a constant in two places; allowed comparison with `0.0` in the ruleset, like the default `0` |
+| MissingSerialVersionUID | 1 | Added `serialVersionUID` to `ApiException` |
+| UselessParentheses | 1 | Removed them in `MetricSummaryService` |
+| UseUtilityClass | 1 | Suppressed on `PulseGuardApplication` with a comment: Spring has to instantiate the class |
+| UseConcurrentHashMap | 3 | Rule excluded: the maps are local to one request or owned by one entity, never shared between threads |
+| AvoidInstantiatingObjectsInLoops | 2 | Rule excluded: the objects are an exception that ends the loop and one summary per time bucket |
 
 ### Integration tests against PostgreSQL
 

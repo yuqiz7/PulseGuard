@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!-- AI-generated: Claude (Anthropic) -->
+<ruleset name="PulseGuard rules"
+    xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+
+  <description>
+    Bug-finding rules for PulseGuard. Formatting and naming are checked by Checkstyle, so the
+    code style category is left out except for two rules that Checkstyle does not have.
+  </description>
+
+  <!-- Whole categories: likely bugs, bad practices, performance, concurrency and security. -->
+  <rule ref="category/java/errorprone.xml">
+    <exclude name="AvoidLiteralsInIfCondition"/>
+  </rule>
+  <!-- Comparing with zero is clear without a named constant (the default list has only 0). -->
+  <rule ref="category/java/errorprone.xml/AvoidLiteralsInIfCondition">
+    <properties>
+      <property name="ignoreMagicNumbers" value="-1,0,0.0"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml"/>
+  <!-- AvoidInstantiatingObjectsInLoops is left out: the flagged objects are an exception that
+       ends the loop and one summary per time bucket, which have to be created per item. -->
+  <rule ref="category/java/performance.xml">
+    <exclude name="AvoidInstantiatingObjectsInLoops"/>
+  </rule>
+  <!-- UseConcurrentHashMap is left out: it flags every Map variable, and the flagged maps are
+       local to one request or owned by one entity instance, never shared between threads. -->
+  <rule ref="category/java/multithreading.xml">
+    <exclude name="UseConcurrentHashMap"/>
+  </rule>
+  <rule ref="category/java/security.xml"/>
+
+  <!-- Design: complexity limits and class structure. DataClass and LawOfDemeter are left out
+       because JPA entities and records are data classes by design, and the rule against call
+       chains flags every stream pipeline and builder. -->
+  <rule ref="category/java/design.xml/CyclomaticComplexity"/>
+  <rule ref="category/java/design.xml/CognitiveComplexity"/>
+  <rule ref="category/java/design.xml/NPathComplexity"/>
+  <rule ref="category/java/design.xml/UseUtilityClass"/>
+  <rule ref="category/java/design.xml/SimplifyBooleanReturns"/>
+  <rule ref="category/java/design.xml/SingularField"/>
+  <rule ref="category/java/design.xml/AvoidThrowingNullPointerException"/>
+  <rule ref="category/java/design.xml/AvoidThrowingRawExceptionTypes"/>
+  <rule ref="category/java/design.xml/SignatureDeclareThrowsException"/>
+
+  <rule ref="category/java/codestyle.xml/UselessParentheses"/>
+  <rule ref="category/java/documentation.xml/UncommentedEmptyConstructor"/>
+</ruleset>

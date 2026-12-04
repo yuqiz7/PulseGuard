@@ -70,7 +70,7 @@ public class MetricSummaryService {
             SummaryCalculator.summarize(entry.getValue())));
       }
     }
-    String bucketName = unit == null ? null : (unit == ChronoUnit.HOURS ? "hour" : "day");
+    String bucketName = unit == null ? null : unit == ChronoUnit.HOURS ? "hour" : "day";
     return new MetricSummaryResponse(metricId, from, to, SummaryCalculator.summarize(points),
         bucketName, buckets);
   }

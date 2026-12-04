@@ -67,7 +67,9 @@ public class MetricRegistrationService {
     } catch (DataIntegrityViolationException e) {
       // Another request may have registered the name after the check above.
       if (violatesUniqueName(e)) {
-        throw duplicateName(name);
+        ConflictException conflict = duplicateName(name);
+        conflict.initCause(e);
+        throw conflict;
       }
       throw e;
     }

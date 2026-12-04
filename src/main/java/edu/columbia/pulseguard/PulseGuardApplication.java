@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * Entry point of the PulseGuard time-series anomaly detection service.
  */
 @SpringBootApplication
+@SuppressWarnings("PMD.UseUtilityClass") // Spring instantiates this class as a configuration bean.
 public class PulseGuardApplication {
 
   /**

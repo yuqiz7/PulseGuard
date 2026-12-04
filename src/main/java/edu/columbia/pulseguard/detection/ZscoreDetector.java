@@ -13,6 +13,9 @@ import java.util.List;
  */
 public final class ZscoreDetector implements AnomalyDetector {
 
+  /** A standard deviation needs at least this many observations. */
+  private static final int MIN_WINDOW_SAMPLES = 2;
+
   @Override
   public DetectionResult evaluate(MetricRule rule, DetectorState state, double value) {
     int windowSize = validateRule(rule);
@@ -21,27 +24,13 @@ public final class ZscoreDetector implements AnomalyDetector {
     int start = Math.max(0, history.size() - windowSize);
     List<Double> window = history.subList(start, history.size());
 
-    if (window.size() < 2) {
+    if (window.size() < MIN_WINDOW_SAMPLES) {
       double expected = window.isEmpty() ? value : window.get(0);
       return new DetectionResult(false, 0.0, expected, expected);
     }
 
-    double mean = 0.0;
-    for (int i = 0; i < window.size(); i++) {
-      mean += (window.get(i) - mean) / (i + 1);
-    }
-
-    double sumSquaredDifferences = 0.0;
-    for (double previous : window) {
-      double difference = previous - mean;
-      sumSquaredDifferences += difference * difference;
-    }
-
-    double variance = sumSquaredDifferences / window.size();
-    double stddev = Math.sqrt(variance);
-    if (!Double.isFinite(stddev)) {
-      throw new IllegalArgumentException("Z-score variance overflow");
-    }
+    double mean = mean(window);
+    double stddev = populationStddev(window, mean);
 
     double threshold = rule.param(RuleParams.Z_THRESHOLD, RuleParams.DEFAULT_Z_THRESHOLD);
     double margin = threshold * stddev;
@@ -51,21 +40,43 @@ public final class ZscoreDetector implements AnomalyDetector {
       throw new IllegalArgumentException("Z-score expected range overflow");
     }
 
-    double difference = Math.abs(value - mean);
-    double score;
-    boolean exceedsThreshold;
-    if (stddev == 0.0) {
-      exceedsThreshold = difference > 0.0;
-      score = exceedsThreshold ? Double.MAX_VALUE : 0.0;
-    } else {
-      double rawScore = difference / stddev;
-      score = Double.isFinite(rawScore) ? rawScore : Double.MAX_VALUE;
-      exceedsThreshold = rawScore > threshold;
-    }
-
+    double rawScore = rawScore(Math.abs(value - mean), stddev);
+    double score = Double.isFinite(rawScore) ? rawScore : Double.MAX_VALUE;
     boolean warmedUp = state.sampleCount() >= rule.warmUpSamples();
-    boolean anomaly = warmedUp && exceedsThreshold;
+    boolean anomaly = warmedUp && rawScore > threshold;
     return new DetectionResult(anomaly, score, expectedLow, expectedHigh);
+  }
+
+  private static double mean(List<Double> window) {
+    double mean = 0.0;
+    for (int i = 0; i < window.size(); i++) {
+      mean += (window.get(i) - mean) / (i + 1);
+    }
+    return mean;
+  }
+
+  private static double populationStddev(List<Double> window, double mean) {
+    double sumSquaredDifferences = 0.0;
+    for (double previous : window) {
+      double difference = previous - mean;
+      sumSquaredDifferences += difference * difference;
+    }
+    double stddev = Math.sqrt(sumSquaredDifferences / window.size());
+    if (!Double.isFinite(stddev)) {
+      throw new IllegalArgumentException("Z-score variance overflow");
+    }
+    return stddev;
+  }
+
+  /**
+   * Returns the distance from the mean in standard deviations. When the window has no spread,
+   * any distance at all is infinitely many standard deviations away.
+   */
+  private static double rawScore(double difference, double stddev) {
+    if (stddev == 0.0) {
+      return difference > 0.0 ? Double.POSITIVE_INFINITY : 0.0;
+    }
+    return difference / stddev;
   }
 
   @Override
@@ -92,13 +103,10 @@ public final class ZscoreDetector implements AnomalyDetector {
     double windowSize = rule.param(RuleParams.WINDOW_SIZE, RuleParams.DEFAULT_WINDOW_SIZE);
     double threshold = rule.param(RuleParams.Z_THRESHOLD, RuleParams.DEFAULT_Z_THRESHOLD);
 
-    if (!Double.isFinite(windowSize)
-        || windowSize < 2
-        || windowSize > Integer.MAX_VALUE
-        || windowSize != Math.rint(windowSize)) {
+    if (!isValidWindowSize(windowSize)) {
       throw new IllegalArgumentException("Window size must be an integer of at least 2");
     }
-    if (!Double.isFinite(threshold) || threshold <= 0.0) {
+    if (!isPositiveFinite(threshold)) {
       throw new IllegalArgumentException("Z-score threshold must be positive and finite");
     }
     if (rule.warmUpSamples() < 0) {
@@ -106,6 +114,17 @@ public final class ZscoreDetector implements AnomalyDetector {
     }
 
     return (int) windowSize;
+  }
+
+  private static boolean isValidWindowSize(double windowSize) {
+    return Double.isFinite(windowSize)
+        && windowSize >= MIN_WINDOW_SAMPLES
+        && windowSize <= Integer.MAX_VALUE
+        && windowSize == Math.rint(windowSize);
+  }
+
+  private static boolean isPositiveFinite(double number) {
+    return Double.isFinite(number) && number > 0.0;
   }
 
   private void validateValue(double value) {

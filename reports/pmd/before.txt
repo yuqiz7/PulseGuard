@@ -1,0 +1,24 @@
+src/main/java/edu/columbia/pulseguard/PulseGuardApplication.java:11:	UseUtilityClass:	This utility class has a non-private constructor
+src/main/java/edu/columbia/pulseguard/api/ApiException.java:10:	MissingSerialVersionUID:	Classes implementing Serializable should set a serialVersionUID
+src/main/java/edu/columbia/pulseguard/detection/DetectionEngine.java:82:	AvoidLiteralsInIfCondition:	Avoid using literals in if statements
+src/main/java/edu/columbia/pulseguard/detection/EwmaDetector.java:40:	AvoidLiteralsInIfCondition:	Avoid using literals in if statements
+src/main/java/edu/columbia/pulseguard/detection/EwmaDetector.java:78:	CyclomaticComplexity:	The method 'validateRule(MetricRule)' has a cyclomatic complexity of 12.
+src/main/java/edu/columbia/pulseguard/detection/EwmaDetector.java:96:	CyclomaticComplexity:	The method 'validateState(DetectorState)' has a cyclomatic complexity of 11.
+src/main/java/edu/columbia/pulseguard/detection/RuleValidator.java:40:	CyclomaticComplexity:	The method 'normalizeParams(DetectionMethod, Map<String, Double>)' has a cyclomatic complexity of 12.
+src/main/java/edu/columbia/pulseguard/detection/RuleValidator.java:42:	UseConcurrentHashMap:	If you run in Java5 or newer and have concurrent access, you should use the ConcurrentHashMap implementation
+src/main/java/edu/columbia/pulseguard/detection/RuleValidator.java:48:	AvoidInstantiatingObjectsInLoops:	Avoid instantiating new objects inside loops
+src/main/java/edu/columbia/pulseguard/detection/ThresholdDetector.java:40:	CyclomaticComplexity:	The method 'validateRule(MetricRule)' has a cyclomatic complexity of 13.
+src/main/java/edu/columbia/pulseguard/detection/ZscoreDetector.java:17:	CognitiveComplexity:	The method 'evaluate(MetricRule, DetectorState, double)' has a cognitive complexity of 15, current threshold is 15
+src/main/java/edu/columbia/pulseguard/detection/ZscoreDetector.java:17:	CyclomaticComplexity:	The method 'evaluate(MetricRule, DetectorState, double)' has a cyclomatic complexity of 13.
+src/main/java/edu/columbia/pulseguard/detection/ZscoreDetector.java:17:	NPathComplexity:	The method 'evaluate(MetricRule, DetectorState, double)' has an NPath complexity of 288, current threshold is 200
+src/main/java/edu/columbia/pulseguard/detection/ZscoreDetector.java:24:	AvoidLiteralsInIfCondition:	Avoid using literals in if statements
+src/main/java/edu/columbia/pulseguard/detection/ZscoreDetector.java:57:	AvoidLiteralsInIfCondition:	Avoid using literals in if statements
+src/main/java/edu/columbia/pulseguard/detection/ZscoreDetector.java:87:	CyclomaticComplexity:	The method 'validateRule(MetricRule)' has a cyclomatic complexity of 13.
+src/main/java/edu/columbia/pulseguard/model/Anomaly.java:51:	UncommentedEmptyConstructor:	Document empty constructor
+src/main/java/edu/columbia/pulseguard/model/DataPoint.java:42:	UncommentedEmptyConstructor:	Document empty constructor
+src/main/java/edu/columbia/pulseguard/model/Metric.java:52:	UseConcurrentHashMap:	If you run in Java5 or newer and have concurrent access, you should use the ConcurrentHashMap implementation
+src/main/java/edu/columbia/pulseguard/model/Metric.java:61:	UncommentedEmptyConstructor:	Document empty constructor
+src/main/java/edu/columbia/pulseguard/model/MetricStatistics.java:40:	UncommentedEmptyConstructor:	Document empty constructor
+src/main/java/edu/columbia/pulseguard/service/MetricSummaryService.java:63:	UseConcurrentHashMap:	If you run in Java5 or newer and have concurrent access, you should use the ConcurrentHashMap implementation
+src/main/java/edu/columbia/pulseguard/service/MetricSummaryService.java:65:	AvoidInstantiatingObjectsInLoops:	Avoid instantiating new objects inside loops
+src/main/java/edu/columbia/pulseguard/service/MetricSummaryService.java:73:	UselessParentheses:	Useless parentheses.

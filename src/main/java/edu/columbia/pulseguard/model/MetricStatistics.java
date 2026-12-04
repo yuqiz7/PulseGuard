@@ -38,6 +38,7 @@ public class MetricStatistics {
 
   /** Required by JPA. */
   protected MetricStatistics() {
+    // Hibernate creates entities through this constructor and then sets the fields.
   }
 
   /**

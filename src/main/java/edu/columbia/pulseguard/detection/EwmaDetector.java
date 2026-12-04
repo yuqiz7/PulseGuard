@@ -82,10 +82,10 @@ public final class EwmaDetector implements AnomalyDetector {
 
     double alpha = rule.param(RuleParams.ALPHA, RuleParams.DEFAULT_ALPHA);
     double tolerance = rule.param(RuleParams.TOLERANCE, RuleParams.DEFAULT_TOLERANCE);
-    if (!Double.isFinite(alpha) || alpha <= 0.0 || alpha >= 1.0) {
+    if (!isValidAlpha(alpha)) {
       throw new IllegalArgumentException("EWMA alpha must be strictly between 0 and 1");
     }
-    if (!Double.isFinite(tolerance) || tolerance <= 0.0) {
+    if (!isPositiveFinite(tolerance)) {
       throw new IllegalArgumentException("EWMA tolerance must be positive and finite");
     }
     if (rule.warmUpSamples() < 0) {
@@ -97,17 +97,30 @@ public final class EwmaDetector implements AnomalyDetector {
     if (state.sampleCount() < 0) {
       throw new IllegalArgumentException("Sample count cannot be negative");
     }
-    if (state.sampleCount() == 0) {
-      return;
+    if (state.sampleCount() > 0) {
+      validateStatistics(state.ewma(), state.ewmaVariance());
     }
-    if (state.ewma() == null || state.ewmaVariance() == null) {
+  }
+
+  private static void validateStatistics(Double mean, Double variance) {
+    if (mean == null || variance == null) {
       throw new IllegalArgumentException("EWMA state is incomplete");
     }
-    if (!Double.isFinite(state.ewma())
-        || !Double.isFinite(state.ewmaVariance())
-        || state.ewmaVariance() < 0.0) {
+    if (!Double.isFinite(mean) || !isNonNegativeFinite(variance)) {
       throw new IllegalArgumentException("EWMA state is invalid");
     }
+  }
+
+  private static boolean isValidAlpha(double alpha) {
+    return isPositiveFinite(alpha) && alpha < 1.0;
+  }
+
+  private static boolean isPositiveFinite(double number) {
+    return Double.isFinite(number) && number > 0.0;
+  }
+
+  private static boolean isNonNegativeFinite(double number) {
+    return Double.isFinite(number) && number >= 0.0;
   }
 
   private void validateValue(double value) {
