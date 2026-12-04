@@ -7,7 +7,9 @@ import edu.columbia.pulseguard.model.Metric;
 import edu.columbia.pulseguard.model.MetricStatistics;
 import edu.columbia.pulseguard.repository.MetricRepository;
 import edu.columbia.pulseguard.repository.MetricStatisticsRepository;
+import java.util.Locale;
 import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class MetricRegistrationService {
+
+  /** Name of the unique (client_id, name) constraint declared on {@link Metric}. */
+  private static final String UNIQUE_NAME_CONSTRAINT = "uk_metric_client_name";
 
   private final MetricLookupService lookupService;
   private final MetricRepository metricRepository;
@@ -53,11 +58,29 @@ public class MetricRegistrationService {
     Map<String, Double> params = RuleValidator.normalizeParams(request.method(), request.params());
     int warmUpSamples = RuleValidator.normalizeWarmUp(request.method(), request.warmUpSamples());
     if (metricRepository.existsByClientIdAndName(owner, name)) {
-      throw new ConflictException("Metric '" + name + "' already exists for this client");
+      throw duplicateName(name);
     }
-    Metric metric = metricRepository.save(
-        new Metric(owner, name, request.unit(), request.method(), params, warmUpSamples));
+    Metric metric;
+    try {
+      metric = metricRepository.save(
+          new Metric(owner, name, request.unit(), request.method(), params, warmUpSamples));
+    } catch (DataIntegrityViolationException e) {
+      // Another request may have registered the name after the check above.
+      if (violatesUniqueName(e)) {
+        throw duplicateName(name);
+      }
+      throw e;
+    }
     statisticsRepository.save(new MetricStatistics(metric.getId()));
     return metric;
+  }
+
+  private static ConflictException duplicateName(String name) {
+    return new ConflictException("Metric '" + name + "' already exists for this client");
+  }
+
+  private static boolean violatesUniqueName(DataIntegrityViolationException e) {
+    String cause = String.valueOf(e.getMostSpecificCause().getMessage());
+    return cause.toLowerCase(Locale.ROOT).contains(UNIQUE_NAME_CONSTRAINT);
   }
 }

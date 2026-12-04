@@ -23,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 // AI-generated: Claude (Anthropic)
 /**
@@ -82,6 +83,28 @@ class MetricRegistrationServiceTest {
         .isInstanceOf(ConflictException.class)
         .hasMessageContaining("already exists");
     verify(metricRepository, never()).save(any());
+  }
+
+  @Test
+  void nameTakenByConcurrentRequestIsConflict() {
+    when(metricRepository.save(any(Metric.class))).thenThrow(new DataIntegrityViolationException(
+        "duplicate key value violates unique constraint \"uk_metric_client_name\""));
+
+    assertThatThrownBy(() -> service.register("c",
+        new RegisterMetricRequest("cpu", null, DetectionMethod.EWMA, null, null)))
+        .isInstanceOf(ConflictException.class)
+        .hasMessageContaining("already exists");
+  }
+
+  @Test
+  void otherDatabaseViolationIsNotReportedAsDuplicate() {
+    DataIntegrityViolationException failure =
+        new DataIntegrityViolationException("value too long");
+    when(metricRepository.save(any(Metric.class))).thenThrow(failure);
+
+    assertThatThrownBy(() -> service.register("c",
+        new RegisterMetricRequest("cpu", null, DetectionMethod.EWMA, null, null)))
+        .isSameAs(failure);
   }
 
   @Test

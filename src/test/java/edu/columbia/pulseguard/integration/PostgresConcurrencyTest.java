@@ -2,6 +2,7 @@ package edu.columbia.pulseguard.integration;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import edu.columbia.pulseguard.api.ConflictException;
@@ -12,6 +13,8 @@ import edu.columbia.pulseguard.dto.RuleUpdateResponse;
 import edu.columbia.pulseguard.dto.SubmitDataPointsResponse;
 import edu.columbia.pulseguard.dto.UpdateRuleRequest;
 import edu.columbia.pulseguard.model.DetectionMethod;
+import edu.columbia.pulseguard.model.Metric;
+import edu.columbia.pulseguard.repository.MetricRepository;
 import edu.columbia.pulseguard.repository.MetricStatisticsRepository;
 import edu.columbia.pulseguard.service.DataIngestionService;
 import edu.columbia.pulseguard.service.MetricRegistrationService;
@@ -58,6 +61,9 @@ class PostgresConcurrencyTest {
 
   @Autowired
   private RuleUpdateService ruleUpdateService;
+
+  @Autowired
+  private MetricRepository metricRepository;
 
   @Autowired
   private MetricStatisticsRepository statisticsRepository;
@@ -157,6 +163,20 @@ class PostgresConcurrencyTest {
     });
 
     assertThat(update.get(10, SECONDS).newAnomalyCount()).isEqualTo(1);
+  }
+
+  @Test
+  void registeringNameTakenByUncommittedRequestIsConflict() {
+    Future<Long> second = transaction.execute(status -> {
+      metricRepository.saveAndFlush(new Metric(client, "cpu", null, DetectionMethod.THRESHOLD,
+          Map.of(RuleParams.UPPER_BOUND, 30.0), 0));
+      Future<Long> waiting = executor.submit(() -> registerThreshold("cpu"));
+      awaitBlockedThreads(1);
+      return waiting;
+    });
+
+    assertThatThrownBy(() -> second.get(10, SECONDS))
+        .hasCauseInstanceOf(ConflictException.class);
   }
 
   private long registerThreshold(String name) {
