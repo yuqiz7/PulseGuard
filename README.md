@@ -68,6 +68,12 @@ error cases. Start the service (see below), then either:
 Each run uses a new client ID, so it can be repeated against the same database. CI runs the
 collection on every pull request.
 
+`postman/PulseGuard-partitions.postman_collection.json` tests every input of every endpoint with
+one request per equivalence partition or boundary value (152 requests), and ends with two clients
+using the service at the same time. [docs/api-testing.md](docs/api-testing.md) lists the
+partitions and the request that covers each one. Run it the same way; CI runs it on every pull
+request.
+
 `postman/PulseGuard-demo.postman_collection.json` is the demo walkthrough: three unrelated client
 programs (an ops monitoring backend, a payment risk backend and an IoT cold-chain gateway), each
 with its own `X-Client-Id`, plus client isolation and error cases. Set its `baseUrl` collection
@@ -384,3 +390,4 @@ the class:
 |------------|--------------------|---------|------------------------|--------|
 | Yuqi Zhang | Claude (claude.ai) | T3: Cloud Run deployment (`Dockerfile`, Cloud SQL connector, deployment steps) and the demo Postman collection; reviewed and verified against the deployed service | "Deploy PulseGuard to Cloud Run with Cloud SQL and write a demo that shows it serving several unrelated client backends" | Counted at Iteration 2 |
 | Yuqi Zhang | Claude (claude.ai) | Generated the initial code from our T2 plan (build setup, entities, repositories, detection engine, endpoints, tests, CI, Postman collection, API docs); reviewed, ran through CI and fixed failing tests before merging | "Implement Area N of our T2 plan following Google Java Style, with unit, repository and API tests" | ≈111M total (≈0.4M output; most of the rest is the conversation context re-read on each turn) |
+| Yuqi Zhang | Claude (claude.ai) | T4: API partition tests (`postman/PulseGuard-partitions.postman_collection.json`) and `docs/api-testing.md`; checked each expected status against the API documentation and ran the collection in CI | "List the equivalence partitions and boundaries of every input of every endpoint and write one Postman request per partition" | Counted at the iteration-2 tag |

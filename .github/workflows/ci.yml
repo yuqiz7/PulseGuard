@@ -44,6 +44,15 @@ jobs:
           ./mvnw -B -q -DskipTests package
           nohup java -jar target/pulseguard-0.1.0-SNAPSHOT.jar --spring.profiles.active=h2 > app.log 2>&1 &
           for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:8080/metrics && break; sleep 2; done
+      - name: Run API partition tests with Newman
+        run: npx --yes newman run postman/PulseGuard-partitions.postman_collection.json --reporters cli,junit --reporter-junit-export api-partition-report.xml
+      - name: Upload API partition report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-partition-report
+          path: api-partition-report.xml
+          if-no-files-found: ignore
       - name: Run Postman collection with Newman
         run: npx --yes newman run postman/PulseGuard.postman_collection.json
       - name: Run demo collection with Newman
