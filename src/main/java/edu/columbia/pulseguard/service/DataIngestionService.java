@@ -73,10 +73,11 @@ public class DataIngestionService {
   @Transactional
   public SubmitDataPointsResponse submit(String clientId, Long metricId,
       List<DataPointInput> points) {
-    // Lock before reading the metric, so that a rule update that ran first is seen here.
-    final MetricStatistics stats = statisticsRepository.findByIdForUpdate(metricId)
-        .orElseGet(() -> new MetricStatistics(metricId));
     final Metric metric = lookupService.requireOwnedMetric(clientId, metricId);
+    MetricStatistics stats = statisticsRepository.findByIdForUpdate(metricId)
+        .orElseGet(() -> new MetricStatistics(metricId));
+    // A rule update may have committed while this request waited for the lock.
+    lookupService.reload(metric);
     List<DataPointInput> ordered = new ArrayList<>(points);
     ordered.sort(Comparator.comparing(DataPointInput::timestamp));
     final Instant latest = checkStrictlyIncreasing(ordered, stats.getLastTs());

@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /**
  * Data access for {@link Metric}.
  */
-public interface MetricRepository extends JpaRepository<Metric, Long> {
+public interface MetricRepository extends JpaRepository<Metric, Long>, MetricReload {
 
   /**
    * Finds a metric only if it belongs to the given client (per-client isolation).

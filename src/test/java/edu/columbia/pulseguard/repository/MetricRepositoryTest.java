@@ -81,4 +81,15 @@ class MetricRepositoryTest {
         .containsEntry(RuleParams.Z_THRESHOLD, 3.0);
     assertThat(reloaded.getMethod()).isEqualTo(DetectionMethod.ZSCORE);
   }
+
+  @Test
+  void reloadReplacesTheLoadedCopyWithTheStoredRow() {
+    Metric metric = metricRepository.saveAndFlush(newMetric("client-a", "cpu"));
+    metric.updateRule(DetectionMethod.THRESHOLD, Map.of(RuleParams.UPPER_BOUND, 1.0), 0);
+
+    metricRepository.reload(metric);
+
+    assertThat(metric.getMethod()).isEqualTo(DetectionMethod.ZSCORE);
+    assertThat(metric.getWarmUpSamples()).isEqualTo(5);
+  }
 }
