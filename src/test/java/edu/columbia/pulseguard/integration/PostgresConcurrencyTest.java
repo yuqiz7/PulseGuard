@@ -179,6 +179,43 @@ class PostgresConcurrencyTest {
         .hasCauseInstanceOf(ConflictException.class);
   }
 
+  @Test
+  void batchThatWaitedForRuleUpdateIsJudgedByTheNewRule() throws Exception {
+    long metricId = registerThreshold("cpu");
+
+    Future<SubmitDataPointsResponse> batch = transaction.execute(status -> {
+      lock(metricId);
+      Future<SubmitDataPointsResponse> waiting = executor.submit(() -> submit(metricId, 25));
+      awaitBlockedThreads(1);
+      applyUpperBound(metricId, 20);
+      return waiting;
+    });
+
+    assertThat(batch.get(10, SECONDS).anomalies()).isEqualTo(1);
+  }
+
+  @Test
+  void ruleUpdateThatWaitedForAnotherIsStillSaved() throws Exception {
+    long metricId = registerThreshold("cpu");
+
+    Future<RuleUpdateResponse> second = transaction.execute(status -> {
+      lock(metricId);
+      Future<RuleUpdateResponse> waiting = executor.submit(() -> applyUpperBound(metricId, 30));
+      awaitBlockedThreads(1);
+      applyUpperBound(metricId, 20);
+      return waiting;
+    });
+
+    second.get(10, SECONDS);
+    assertThat(jdbc.queryForObject("select params from metric where id = ?", String.class,
+        metricId)).isEqualTo("{\"upperBound\":30.0}");
+  }
+
+  private RuleUpdateResponse applyUpperBound(long metricId, double upperBound) {
+    return ruleUpdateService.update(client, metricId, new UpdateRuleRequest(
+        DetectionMethod.THRESHOLD, Map.of(RuleParams.UPPER_BOUND, upperBound), null), false);
+  }
+
   private long registerThreshold(String name) {
     return registrationService.register(client, new RegisterMetricRequest(
         name, null, DetectionMethod.THRESHOLD, Map.of(RuleParams.UPPER_BOUND, 30.0), null))

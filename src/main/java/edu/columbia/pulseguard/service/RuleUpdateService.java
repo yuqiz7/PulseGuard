@@ -83,12 +83,13 @@ public class RuleUpdateService {
   @Transactional
   public RuleUpdateResponse update(String clientId, Long metricId, UpdateRuleRequest request,
       boolean dryRun) {
+    // Lock before reading the metric, so that a rule update that ran first is seen here.
+    final MetricStatistics stats = statisticsRepository.findByIdForUpdate(metricId)
+        .orElseGet(() -> new MetricStatistics(metricId));
     final Metric metric = lookupService.requireOwnedMetric(clientId, metricId);
     Map<String, Double> params = RuleValidator.normalizeParams(request.method(), request.params());
     int warmUpSamples = RuleValidator.normalizeWarmUp(request.method(), request.warmUpSamples());
     MetricRule newRule = new MetricRule(request.method(), params, warmUpSamples);
-    final MetricStatistics stats = statisticsRepository.findByIdForUpdate(metricId)
-        .orElseGet(() -> new MetricStatistics(metricId));
 
     List<DataPoint> history = new ArrayList<>(dataPointRepository
         .findByMetricIdOrderByTsDesc(metricId, PageRequest.of(0, REPLAY_LIMIT)));
