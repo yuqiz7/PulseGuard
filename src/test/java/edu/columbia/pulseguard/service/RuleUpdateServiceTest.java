@@ -25,6 +25,7 @@ import edu.columbia.pulseguard.repository.DataPointRepository;
 import edu.columbia.pulseguard.repository.MetricRepository;
 import edu.columbia.pulseguard.repository.MetricStatisticsRepository;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -155,5 +156,63 @@ class RuleUpdateServiceTest {
     assertThatThrownBy(() -> service.update("c", METRIC_ID,
         new UpdateRuleRequest(DetectionMethod.THRESHOLD, Map.of(), null), true))
         .isInstanceOf(BadRequestException.class);
+  }
+
+  private static List<DataPoint> normalPoints(int count, double value) {
+    List<DataPoint> points = new ArrayList<>();
+    for (int i = count; i >= 1; i--) {
+      points.add(new DataPoint(METRIC_ID, T0.plusSeconds(i), value, false, 0.0));
+    }
+    return points;
+  }
+
+  @Test
+  void reportsTruncationWhenOnePointIsNotReplayed() {
+    givenHistory(4);
+
+    RuleUpdateResponse response = service.update("c", METRIC_ID, lowerThreshold(), true);
+
+    assertThat(response.truncated()).isTrue();
+    assertThat(response.replayedPoints()).isEqualTo(3);
+    assertThat(response.totalPoints()).isEqualTo(4);
+  }
+
+  @Test
+  void emptyHistoryCanBeReplayedAndApplied() {
+    newestFirst = List.of();
+    givenHistory(0);
+
+    RuleUpdateResponse response = service.update("c", METRIC_ID, lowerThreshold(), false);
+
+    assertThat(response.applied()).isTrue();
+    assertThat(response.replayedPoints()).isZero();
+    assertThat(response.changedPoints()).isEmpty();
+    assertThat(response.truncated()).isFalse();
+    verify(metricRepository).save(metric);
+    verify(anomalyRepository, never()).deleteByMetricIdFrom(anyLong(), any());
+  }
+
+  @Test
+  void changedPointsListHoldsExactlyTheLimit() {
+    newestFirst = normalPoints(RuleUpdateService.MAX_CHANGED_POINTS, 40.0);
+    givenHistory(newestFirst.size());
+
+    RuleUpdateResponse response = service.update("c", METRIC_ID, lowerThreshold(), true);
+
+    assertThat(response.changedPointCount()).isEqualTo(RuleUpdateService.MAX_CHANGED_POINTS);
+    assertThat(response.changedPoints()).hasSize(RuleUpdateService.MAX_CHANGED_POINTS);
+  }
+
+  @Test
+  void changedPointsListIsCappedButTheCountIsNot() {
+    newestFirst = normalPoints(RuleUpdateService.MAX_CHANGED_POINTS + 1, 40.0);
+    givenHistory(newestFirst.size());
+
+    RuleUpdateResponse response = service.update("c", METRIC_ID, lowerThreshold(), true);
+
+    assertThat(response.changedPointCount())
+        .isEqualTo(RuleUpdateService.MAX_CHANGED_POINTS + 1);
+    assertThat(response.changedPoints()).hasSize(RuleUpdateService.MAX_CHANGED_POINTS);
+    assertThat(response.newAnomalyCount()).isEqualTo(RuleUpdateService.MAX_CHANGED_POINTS + 1);
   }
 }

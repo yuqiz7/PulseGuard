@@ -275,4 +275,73 @@ class DetectionEngineTest {
       assertThat(before.sampleCount()).isEqualTo(1);
     }
   }
+
+  @Test
+  void zscoreJustBelowAndJustAboveTheThreshold() {
+    MetricRule rule = new MetricRule(DetectionMethod.ZSCORE,
+        Map.of(RuleParams.WINDOW_SIZE, 5.0, RuleParams.Z_THRESHOLD, 2.0), 0);
+    DetectorState state = stateWithWindow(List.of(10.0, 12.0, 10.0, 12.0));
+
+    assertThat(engine.evaluate(rule, state, 12.999).anomaly()).isFalse();
+    assertThat(engine.evaluate(rule, state, 13.001).anomaly()).isTrue();
+    assertThat(engine.evaluate(rule, state, 9.001).anomaly()).isFalse();
+    assertThat(engine.evaluate(rule, state, 8.999).anomaly()).isTrue();
+  }
+
+  @Test
+  void zscoreWindowOfExactlyTwoValuesIsEvaluated() {
+    MetricRule rule = new MetricRule(DetectionMethod.ZSCORE,
+        Map.of(RuleParams.WINDOW_SIZE, 2.0, RuleParams.Z_THRESHOLD, 2.0), 0);
+    DetectorState state = stateWithWindow(List.of(10.0, 12.0));
+
+    assertThat(engine.evaluate(rule, state, 12.5).anomaly()).isFalse();
+    assertThat(engine.evaluate(rule, state, 14.0).anomaly()).isTrue();
+  }
+
+  @Test
+  void ewmaJustBelowAtAndJustAboveTheTolerance() {
+    MetricRule rule = new MetricRule(DetectionMethod.EWMA,
+        Map.of(RuleParams.ALPHA, 0.5, RuleParams.TOLERANCE, 2.0), 0);
+    DetectorState state = new DetectorState(5, 10.0, 4.0, List.of());
+
+    assertThat(engine.evaluate(rule, state, 13.999).anomaly()).isFalse();
+    assertThat(engine.evaluate(rule, state, 14.0).anomaly()).isFalse();
+    assertThat(engine.evaluate(rule, state, 14.001).anomaly()).isTrue();
+    assertThat(engine.evaluate(rule, state, 5.999).anomaly()).isTrue();
+  }
+
+  @Test
+  void thresholdJustInsideAndJustOutsideTheBounds() {
+    MetricRule rule = new MetricRule(DetectionMethod.THRESHOLD,
+        Map.of(RuleParams.LOWER_BOUND, 0.0, RuleParams.UPPER_BOUND, 10.0), 0);
+    DetectorState state = DetectorState.empty();
+
+    assertThat(engine.evaluate(rule, state, 0.001).anomaly()).isFalse();
+    assertThat(engine.evaluate(rule, state, 9.999).anomaly()).isFalse();
+    assertThat(engine.evaluate(rule, state, -0.001).anomaly()).isTrue();
+    assertThat(engine.evaluate(rule, state, 10.001).anomaly()).isTrue();
+    assertThat(engine.evaluate(rule, state, 10.001).score()).isCloseTo(0.001, within(1e-9));
+  }
+
+  @Test
+  void warmUpOneSampleBelowAtAndAboveTheLimit() {
+    MetricRule rule = new MetricRule(DetectionMethod.THRESHOLD,
+        Map.of(RuleParams.UPPER_BOUND, 10.0), 3);
+
+    assertThat(engine.evaluate(rule, new DetectorState(2, null, null, List.of()), 11.0)
+        .anomaly()).isFalse();
+    assertThat(engine.evaluate(rule, new DetectorState(3, null, null, List.of()), 11.0)
+        .anomaly()).isTrue();
+    assertThat(engine.evaluate(rule, new DetectorState(4, null, null, List.of()), 11.0)
+        .anomaly()).isTrue();
+  }
+
+  @Test
+  void thresholdWithLowerBoundOnlyIsUnboundedAbove() {
+    MetricRule lowerOnly = new MetricRule(DetectionMethod.THRESHOLD,
+        Map.of(RuleParams.LOWER_BOUND, 0.0), 0);
+
+    assertThat(engine.evaluate(lowerOnly, DetectorState.empty(), 1e12).anomaly()).isFalse();
+    assertThat(engine.evaluate(lowerOnly, DetectorState.empty(), -1.0).anomaly()).isTrue();
+  }
 }

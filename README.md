@@ -68,6 +68,12 @@ error cases. Start the service (see below), then either:
 Each run uses a new client ID, so it can be repeated against the same database. CI runs the
 collection on every pull request.
 
+`postman/PulseGuard-partitions.postman_collection.json` tests every input of every endpoint with
+one request per equivalence partition or boundary value (152 requests), and ends with two clients
+using the service at the same time. [docs/api-testing.md](docs/api-testing.md) lists the
+partitions and the request that covers each one. Run it the same way; CI runs it on every pull
+request.
+
 `postman/PulseGuard-demo.postman_collection.json` is the demo walkthrough: three unrelated client
 programs (an ops monitoring backend, a payment risk backend and an IoT cold-chain gateway), each
 with its own `X-Client-Id`, plus client isolation and error cases. Set its `baseUrl` collection
@@ -119,8 +125,9 @@ never wait for a cold start.
 
 ## API
 
-All requests must include the header `X-Client-Id: <client program ID>`. Each client only sees its
-own metrics; a metric that belongs to another client is reported as `404`.
+All requests must include the header `X-Client-Id: <client program ID>` (at most 100 characters).
+Each client only sees its own metrics; a metric that belongs to another client is reported as
+`404`.
 
 All errors return a JSON body:
 
@@ -132,7 +139,7 @@ All errors return a JSON body:
 |--------|-------------------------------------------------------------------------|
 | 200    | Success                                                                 |
 | 201    | Metric created                                                          |
-| 400    | Invalid parameters, invalid or malformed JSON body, wrongly typed value |
+| 400    | Invalid parameters, invalid or malformed JSON body, wrongly typed value, `X-Client-Id` longer than 100 characters |
 | 401    | `X-Client-Id` header missing or blank                                   |
 | 404    | Metric not found or owned by another client                             |
 | 409    | Duplicate metric name for this client, or out-of-order timestamp       |
@@ -182,7 +189,8 @@ invalid value; `401` missing `X-Client-Id`; `409` the client already has a metri
 `POST /metrics/{metricId}/datapoints` judges and stores a batch of values.
 
 **Body:** `{ "points": [ { "timestamp": "2026-10-26T14:00:00Z", "value": 42.5 }, ... ] }` with
-1–1000 points. Points may be in any order; they are processed oldest first.
+1–1000 points. Points may be in any order; they are processed oldest first. Every `value` must
+be a finite number.
 
 **Response `200`**
 
@@ -203,8 +211,9 @@ largest double). During warm-up every point is non-anomalous with score 0.
 **Side effects:** stores every point and each anomaly, and updates the metric's statistics. The
 whole batch is one transaction holding a lock on the metric's statistics, so concurrent batches
 for the same metric are processed one after another.
-**Errors:** `400` empty or oversized batch, missing timestamp/value, malformed timestamp;
-`401` missing `X-Client-Id`; `404` metric not found or owned by another client;
+**Errors:** `400` empty or oversized batch, missing timestamp/value, malformed timestamp, value
+that is not a finite number (`"NaN"`, `"Infinity"`, or a number too large for a double such as
+`1e309`); `401` missing `X-Client-Id`; `404` metric not found or owned by another client;
 `409` a timestamp is repeated or not after the latest stored timestamp (nothing is stored).
 
 ### queryAnomalies
@@ -298,11 +307,13 @@ statistics in one transaction under the metric's lock.
 | What the client does                                   | Result | Why |
 |--------------------------------------------------------|--------|-----|
 | Omits the `X-Client-Id` header                         | `401`  | Every metric belongs to a client; without the ID the service cannot tell whose data it is |
+| Sends an `X-Client-Id` longer than 100 characters      | `400`  | The ID is stored with every metric and is limited to 100 characters |
 | Uses another client's `metricId`                       | `404`  | Clients are isolated; the service does not reveal that the metric exists |
 | Registers `"cpu"` twice for the same client            | `409`  | Names are unique per client (another client may use the same name) |
 | Sends `{"method":"EWMA","params":{"alpha":2}}`         | `400`  | `alpha` must be between 0 and 1 |
 | Sends `windowSize` to an `EWMA` metric                 | `400`  | Each method only accepts its own parameters |
 | Re-sends points it already submitted                   | `409`  | Timestamps must be strictly increasing; nothing from the batch is stored |
+| Sends `"value": "NaN"` or `"value": 1e309`             | `400`  | A value that is not a finite number would turn the metric's rolling statistics into NaN, and nothing would be flagged afterwards |
 | Sends an empty `points` array or more than 1000 points | `400`  | Batches must contain 1–1000 points |
 | Queries with `from` after `to`                         | `400`  | Empty, inverted ranges are rejected rather than silently returning nothing |
 
@@ -379,3 +390,4 @@ the class:
 |------------|--------------------|---------|------------------------|--------|
 | Yuqi Zhang | Claude (claude.ai) | T3: Cloud Run deployment (`Dockerfile`, Cloud SQL connector, deployment steps) and the demo Postman collection; reviewed and verified against the deployed service | "Deploy PulseGuard to Cloud Run with Cloud SQL and write a demo that shows it serving several unrelated client backends" | Counted at Iteration 2 |
 | Yuqi Zhang | Claude (claude.ai) | Generated the initial code from our T2 plan (build setup, entities, repositories, detection engine, endpoints, tests, CI, Postman collection, API docs); reviewed, ran through CI and fixed failing tests before merging | "Implement Area N of our T2 plan following Google Java Style, with unit, repository and API tests" | ≈111M total (≈0.4M output; most of the rest is the conversation context re-read on each turn) |
+| Yuqi Zhang | Claude (claude.ai) | T4: API partition tests (`postman/PulseGuard-partitions.postman_collection.json`) and `docs/api-testing.md`; checked each expected status against the API documentation and ran the collection in CI | "List the equivalence partitions and boundaries of every input of every endpoint and write one Postman request per partition" | Counted at the iteration-2 tag |
