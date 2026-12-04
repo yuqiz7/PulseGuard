@@ -132,6 +132,17 @@ class PostgresPersistenceTest {
     assertThat(flaggedPoints(metricId)).isZero();
   }
 
+  @Test
+  void nulCharacterInNameOrUnitIsBadRequest() throws Exception {
+    for (String fields : List.of(
+        "\"name\":\"a\\u0000b\"", "\"name\":\"cpu\",\"unit\":\"\\u0000\"")) {
+      mockMvc.perform(post("/metrics").header(ApiHeaders.CLIENT_ID, client)
+              .contentType(MediaType.APPLICATION_JSON)
+              .content("{" + fields + ",\"method\":\"EWMA\"}"))
+          .andExpect(status().isBadRequest());
+    }
+  }
+
   private long register(String body) throws Exception {
     String response = mockMvc.perform(post("/metrics").header(ApiHeaders.CLIENT_ID, client)
             .contentType(MediaType.APPLICATION_JSON).content(body))
