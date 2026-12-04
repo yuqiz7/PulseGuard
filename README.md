@@ -57,6 +57,20 @@ writes the branch coverage report to `target/site/jacoco/index.html`.
 Runs the tests, then Checkstyle; the build fails on any style violation. Run this before opening
 a pull request.
 
+### Integration tests against PostgreSQL
+
+`./mvnw test` skips the PostgreSQL-only tests. To run the whole suite against a real PostgreSQL:
+
+```bash
+docker compose up -d
+docker compose exec postgres createdb -U pulseguard pulseguard_test   # first time only
+SPRING_PROFILES_ACTIVE=postgres ./mvnw clean test
+```
+
+The tests drop and recreate every table, so they use their own database, `pulseguard_test`. To
+use another one, set `TEST_DB_URL`, `TEST_DB_USER` and `TEST_DB_PASSWORD`. CI runs this on every
+pull request. What the tests cover: [docs/integration-testing.md](docs/integration-testing.md).
+
 ### API tests (Postman)
 
 The collection `postman/PulseGuard.postman_collection.json` exercises every endpoint, including
@@ -153,8 +167,8 @@ All errors return a JSON body:
 
 | Field           | Type   | Required | Description                                                        |
 |-----------------|--------|----------|--------------------------------------------------------------------|
-| `name`          | string | yes      | Unique per client, at most 100 characters                          |
-| `unit`          | string | no       | Label only, at most 50 characters                                  |
+| `name`          | string | yes      | Unique per client, at most 100 characters, no NUL character        |
+| `unit`          | string | no       | Label only, at most 50 characters, no NUL character                |
 | `method`        | string | yes      | `ZSCORE`, `EWMA` or `THRESHOLD`                                    |
 | `params`        | object | no       | Method parameters (below); missing keys get defaults               |
 | `warmUpSamples` | int    | no       | Points stored but never flagged at the start (default 10; 0 for `THRESHOLD`); 0–10000 |
@@ -275,6 +289,8 @@ statistics in one transaction under the metric's lock.
 - `registerMetric` must be called first; every other operation needs the returned `metricId` and
   the same `X-Client-Id`.
 - For each metric, points must arrive in strictly increasing timestamp order across calls.
+  Timestamps are kept to microsecond precision: finer digits are dropped, so two timestamps that
+  differ only below a microsecond count as repeated.
 - Points submitted after a rule change are judged with the new rule.
 
 ### Example usage scenarios
@@ -321,6 +337,8 @@ Detection parameter keys and defaults are defined in
 **Concurrency:** ingestion and rule updates lock the metric's `metric_statistics` row
 (`MetricStatisticsRepository.findByIdForUpdate`, JPA `PESSIMISTIC_WRITE`) inside one transaction,
 so concurrent batches for the same metric are processed one at a time.
+After taking the lock they read the metric again, so a request that had to wait sees any rule
+change made in the meantime.
 
 ## Tools and configuration files
 
@@ -330,6 +348,7 @@ so concurrent batches for the same metric are processed one at a time.
 | Unit test runner            | JUnit 5                                        | `pom.xml` (spring-boot-starter-test)       |
 | Mocking                     | Mockito                                        | `pom.xml` (spring-boot-starter-test)       |
 | Repository tests            | Spring `@DataJpaTest` with in-memory H2        | `src/test/resources/application.properties` |
+| PostgreSQL integration tests | JUnit 5 against PostgreSQL 16 (CI: service container; local: Docker) | `src/test/resources/application-postgres.properties`; `postgres-tests` job in `.github/workflows/ci.yml` |
 | API tests                   | Postman (run headless with Newman)             | `postman/PulseGuard.postman_collection.json` |
 | Branch coverage             | JaCoCo                                         | `pom.xml`; report: `reports/jacoco/index.html` |
 | Style checker               | Checkstyle, Google Java Style (`google_checks.xml`) | `pom.xml`; report: `reports/checkstyle-result.xml` |
@@ -379,3 +398,4 @@ the class:
 |------------|--------------------|---------|------------------------|--------|
 | Yuqi Zhang | Claude (claude.ai) | T3: Cloud Run deployment (`Dockerfile`, Cloud SQL connector, deployment steps) and the demo Postman collection; reviewed and verified against the deployed service | "Deploy PulseGuard to Cloud Run with Cloud SQL and write a demo that shows it serving several unrelated client backends" | Counted at Iteration 2 |
 | Yuqi Zhang | Claude (claude.ai) | Generated the initial code from our T2 plan (build setup, entities, repositories, detection engine, endpoints, tests, CI, Postman collection, API docs); reviewed, ran through CI and fixed failing tests before merging | "Implement Area N of our T2 plan following Google Java Style, with unit, repository and API tests" | ≈111M total (≈0.4M output; most of the rest is the conversation context re-read on each turn) |
+| Sidharth Sharma | Claude Code (Claude Sonnet 5.5) | T4: PostgreSQL integration tests and CI job. Claude planned the commits, wrote the code, tests and docs and found four bugs; Sidharth applied them, ran them locally and in CI, and committed | "Give me a plan with a series of commits" (for the integration tests against PostgreSQL in CI), then one prompt per part, e.g. "part 5" | ≈12M total (≈0.1M output; most of the rest is context re-read on each turn), from Claude Code session logs, Dec 4 |

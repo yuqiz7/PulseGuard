@@ -76,6 +76,8 @@ public class DataIngestionService {
     final Metric metric = lookupService.requireOwnedMetric(clientId, metricId);
     MetricStatistics stats = statisticsRepository.findByIdForUpdate(metricId)
         .orElseGet(() -> new MetricStatistics(metricId));
+    // A rule update may have committed while this request waited for the lock.
+    lookupService.reload(metric);
     List<DataPointInput> ordered = new ArrayList<>(points);
     ordered.sort(Comparator.comparing(DataPointInput::timestamp));
     final Instant latest = checkStrictlyIncreasing(ordered, stats.getLastTs());

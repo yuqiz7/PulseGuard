@@ -27,6 +27,7 @@ class AnomalyRepositoryTest {
 
   @BeforeEach
   void insertAnomalies() {
+    anomalyRepository.deleteAllInBatch();
     anomalyRepository.save(anomaly(1L, T0.plusSeconds(30), 5.0));
     anomalyRepository.save(anomaly(1L, T0.plusSeconds(10), 2.0));
     anomalyRepository.save(anomaly(1L, T0.plusSeconds(20), 4.0));

@@ -27,6 +27,7 @@ class DataPointRepositoryTest {
 
   @BeforeEach
   void insertPointsOutOfOrder() {
+    dataPointRepository.deleteAllInBatch();
     dataPointRepository.save(new DataPoint(1L, T2, 3.0, false, 0.0));
     dataPointRepository.save(new DataPoint(1L, T0, 1.0, false, 0.0));
     dataPointRepository.save(new DataPoint(1L, T1, 2.0, true, 4.0));
