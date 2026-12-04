@@ -6,6 +6,7 @@ import edu.columbia.pulseguard.detection.DetectorState;
 import edu.columbia.pulseguard.model.MetricStatistics;
 import java.time.Instant;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -23,6 +24,11 @@ class MetricStatisticsRepositoryTest {
 
   @Autowired
   private TestEntityManager entityManager;
+
+  @BeforeEach
+  void deleteRowsLeftByOtherTests() {
+    statisticsRepository.deleteAllInBatch();
+  }
 
   @Test
   void findByIdForUpdateLoadsStatistics() {

@@ -7,6 +7,7 @@ import edu.columbia.pulseguard.detection.RuleParams;
 import edu.columbia.pulseguard.model.DetectionMethod;
 import edu.columbia.pulseguard.model.Metric;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -25,6 +26,11 @@ class MetricRepositoryTest {
 
   @Autowired
   private TestEntityManager entityManager;
+
+  @BeforeEach
+  void deleteRowsLeftByOtherTests() {
+    metricRepository.deleteAllInBatch();
+  }
 
   private Metric newMetric(String clientId, String name) {
     return new Metric(clientId, name, "%", DetectionMethod.ZSCORE,
