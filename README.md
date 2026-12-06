@@ -82,6 +82,11 @@ the changes below it reports none (`reports/pmd/after.html`).
 | UseConcurrentHashMap | 3 | Rule excluded: the maps are local to one request or owned by one entity, never shared between threads |
 | AvoidInstantiatingObjectsInLoops | 2 | Rule excluded: the objects are an exception that ends the loop and one summary per time bucket |
 
+The code merged afterwards with the PostgreSQL tests added three findings, handled the same way:
+the `409` for a concurrent duplicate name now keeps the database exception as its cause
+(PreserveStackTrace), and two constants used only inside annotations are suppressed with a comment
+(UnusedPrivateField, a false positive).
+
 ### Integration tests against PostgreSQL
 
 `./mvnw test` skips the PostgreSQL-only tests. To run the whole suite against a real PostgreSQL:
@@ -108,7 +113,7 @@ Each run uses a new client ID, so it can be repeated against the same database. 
 collection on every pull request.
 
 `postman/PulseGuard-partitions.postman_collection.json` tests every input of every endpoint with
-one request per equivalence partition or boundary value (152 requests), and ends with two clients
+one request per equivalence partition or boundary value (156 requests), and ends with two clients
 using the service at the same time. [docs/api-testing.md](docs/api-testing.md) lists the
 partitions and the request that covers each one. Run it the same way; CI runs it on every pull
 request.
@@ -229,7 +234,7 @@ invalid value; `401` missing `X-Client-Id`; `409` the client already has a metri
 
 **Body:** `{ "points": [ { "timestamp": "2026-10-26T14:00:00Z", "value": 42.5 }, ... ] }` with
 1–1000 points. Points may be in any order; they are processed oldest first. Every `value` must
-be a finite number.
+be a finite number between -1e100 and 1e100.
 
 **Response `200`**
 
@@ -252,7 +257,7 @@ whole batch is one transaction holding a lock on the metric's statistics, so con
 for the same metric are processed one after another.
 **Errors:** `400` empty or oversized batch, missing timestamp/value, malformed timestamp, value
 that is not a finite number (`"NaN"`, `"Infinity"`, or a number too large for a double such as
-`1e309`); `401` missing `X-Client-Id`; `404` metric not found or owned by another client;
+`1e309`) or is outside -1e100 to 1e100; `401` missing `X-Client-Id`; `404` metric not found or owned by another client;
 `409` a timestamp is repeated or not after the latest stored timestamp (nothing is stored).
 
 ### queryAnomalies
@@ -355,6 +360,7 @@ statistics in one transaction under the metric's lock.
 | Sends `windowSize` to an `EWMA` metric                 | `400`  | Each method only accepts its own parameters |
 | Re-sends points it already submitted                   | `409`  | Timestamps must be strictly increasing; nothing from the batch is stored |
 | Sends `"value": "NaN"` or `"value": 1e309`             | `400`  | A value that is not a finite number would turn the metric's rolling statistics into NaN, and nothing would be flagged afterwards |
+| Sends `"value": 1.7e308`                               | `400`  | Values beyond ±1e100 overflow the variance, so the expected range would become infinite and later anomalies would be missed |
 | Sends an empty `points` array or more than 1000 points | `400`  | Batches must contain 1–1000 points |
 | Queries with `from` after `to`                         | `400`  | Empty, inverted ranges are rejected rather than silently returning nothing |
 
@@ -390,6 +396,7 @@ change made in the meantime.
 | Style checker               | Checkstyle, Google Java Style (`google_checks.xml`) | `pom.xml`; report: `reports/checkstyle-result.xml` |
 | Continuous integration      | GitHub Actions: `./mvnw verify`, then the Postman collection against a running service | `.github/workflows/ci.yml` |
 | Local database              | PostgreSQL 16 in Docker                        | `docker-compose.yml`                       |
+| Static analysis             | PMD 7 (maven-pmd-plugin)                       | `pom.xml`, `config/pmd/ruleset.xml`; reports: `reports/pmd/` |
 | Container image             | Docker (multi-stage: Maven Wrapper build, JRE runtime) | `Dockerfile`, `.dockerignore`      |
 | Hosting                     | GCP Cloud Run + Cloud SQL for PostgreSQL       | see [Deploy to Google Cloud](#deploy-to-google-cloud-cloud-run--cloud-sql) |
 | Project management          | GitHub Projects + Issues                       | link at the top of this README             |
@@ -436,3 +443,4 @@ the class:
 | Sidharth Sharma | Claude Code (Claude Sonnet 5.5) | T4: PostgreSQL integration tests and CI job. Claude planned the commits, wrote the code, tests and docs and found four bugs; Sidharth applied them, ran them locally and in CI, and committed | "Give me a plan with a series of commits" (for the integration tests against PostgreSQL in CI), then one prompt per part, e.g. "part 5" | ≈12M total (≈0.1M output; most of the rest is context re-read on each turn), from Claude Code session logs, Dec 4 |
 | Yuqi Zhang | Claude (claude.ai) | Generated the initial code from our T2 plan (build setup, entities, repositories, detection engine, endpoints, tests, CI, Postman collection, API docs); reviewed, ran through CI and fixed failing tests before merging | "Implement Area N of our T2 plan following Google Java Style, with unit, repository and API tests" | ≈111M total (≈0.4M output; most of the rest is the conversation context re-read on each turn) |
 | Yuqi Zhang | Claude (claude.ai) | T4: API partition tests (`postman/PulseGuard-partitions.postman_collection.json`) and `docs/api-testing.md`; checked each expected status against the API documentation and ran the collection in CI | "List the equivalence partitions and boundaries of every input of every endpoint and write one Postman request per partition" | Counted at the iteration-2 tag |
+| Yuqi Zhang | Claude (claude.ai) | T4: PMD setup (`config/pmd/ruleset.xml`, Maven plugin), the fixes for its findings listed under Static analysis, and the limit on data point values; reviewed each change and ran the build in CI | "Add PMD to the build, report the violations, and fix them without changing behaviour" | Counted at the iteration-2 tag |

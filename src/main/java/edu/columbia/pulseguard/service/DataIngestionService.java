@@ -36,6 +36,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DataIngestionService {
 
+  /**
+   * Largest absolute value accepted for a data point. The detectors square the distance between
+   * values, so values near the largest double overflow to infinity; this limit keeps every
+   * statistic finite and is far above any real measurement.
+   */
+  public static final double MAX_ABSOLUTE_VALUE = 1e100;
+
   private final MetricLookupService lookupService;
   private final DataPointRepository dataPointRepository;
   private final AnomalyRepository anomalyRepository;
@@ -76,7 +83,7 @@ public class DataIngestionService {
   public SubmitDataPointsResponse submit(String clientId, Long metricId,
       List<DataPointInput> points) {
     final Metric metric = lookupService.requireOwnedMetric(clientId, metricId);
-    requireFiniteValues(points);
+    requireUsableValues(points);
     MetricStatistics stats = statisticsRepository.findByIdForUpdate(metricId)
         .orElseGet(() -> new MetricStatistics(metricId));
     // A rule update may have committed while this request waited for the lock.
@@ -116,13 +123,18 @@ public class DataIngestionService {
    * Rejects NaN and infinite values. JSON has no literal for them, but a client can still send
    * the strings "NaN" and "Infinity", or a number too large for a double such as 1e309. One
    * such value would turn the rolling mean and variance into NaN, and nothing would be flagged
-   * afterwards.
+   * afterwards. Finite values beyond {@link #MAX_ABSOLUTE_VALUE} are rejected for the same
+   * reason: they make the variance and the expected range infinite.
    */
-  private static void requireFiniteValues(List<DataPointInput> points) {
+  private static void requireUsableValues(List<DataPointInput> points) {
     for (DataPointInput point : points) {
       if (!Double.isFinite(point.value())) {
         throw new BadRequestException(
             "value must be a finite number (point at " + point.timestamp() + ")");
+      }
+      if (Math.abs(point.value()) > MAX_ABSOLUTE_VALUE) {
+        throw new BadRequestException(
+            "value must be between -1e100 and 1e100 (point at " + point.timestamp() + ")");
       }
     }
   }

@@ -193,15 +193,33 @@ class DataIngestionServiceTest {
   }
 
   @Test
-  void acceptsLargestAndSmallestFiniteValues() {
+  void acceptsValuesOnTheMagnitudeLimit() {
     givenThresholdMetric();
+    double limit = DataIngestionService.MAX_ABSOLUTE_VALUE;
 
     SubmitDataPointsResponse response = service.submit("c", METRIC_ID,
-        List.of(point(10, Double.MAX_VALUE), point(20, -Double.MAX_VALUE), point(30, 0.0)));
+        List.of(point(10, limit), point(20, -limit), point(30, 0.0)));
 
     assertThat(response.accepted()).isEqualTo(3);
     assertThat(response.results()).extracting(r -> r.anomaly())
         .containsExactly(true, true, false);
+  }
+
+  @Test
+  void rejectsValuesJustBeyondTheMagnitudeLimitWithoutStoringAnything() {
+    Metric metric = new Metric("c", "temp", null, DetectionMethod.THRESHOLD,
+        Map.of(RuleParams.UPPER_BOUND, 30.0), 0);
+    when(metricRepository.findByIdAndClientId(METRIC_ID, "c")).thenReturn(Optional.of(metric));
+    double justAbove = Math.nextUp(DataIngestionService.MAX_ABSOLUTE_VALUE);
+
+    for (double value : new double[] {justAbove, -justAbove, Double.MAX_VALUE,
+        -Double.MAX_VALUE}) {
+      assertThatThrownBy(() -> service.submit("c", METRIC_ID,
+          List.of(point(10, 1.0), point(20, value))))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("value must be between -1e100 and 1e100");
+    }
+    verifyNoInteractions(statisticsRepository, dataPointRepository, anomalyRepository);
   }
 
   @Test

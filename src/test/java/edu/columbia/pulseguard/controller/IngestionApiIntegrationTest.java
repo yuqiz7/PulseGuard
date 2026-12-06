@@ -141,7 +141,8 @@ class IngestionApiIntegrationTest {
     long metricId = register(client,
         "{\"name\":\"temp\",\"method\":\"THRESHOLD\",\"params\":{\"upperBound\":30}}");
 
-    for (String value : List.of("\"NaN\"", "\"Infinity\"", "\"-Infinity\"", "1e309")) {
+    for (String value : List.of("\"NaN\"", "\"Infinity\"", "\"-Infinity\"", "1e309",
+        "1.7e308", "-1.7e308", "1.0000000000000002e100")) {
       mockMvc.perform(post("/metrics/" + metricId + "/datapoints")
               .header(ApiHeaders.CLIENT_ID, client)
               .contentType(MediaType.APPLICATION_JSON)

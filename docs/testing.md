@@ -4,6 +4,9 @@ This document describes how the service's tests are organised, the equivalence p
 boundary values chosen for every unit, which test covers which partition, and the bugs the tests
 found. All tests named here run with `./mvnw test` and in CI.
 
+The same tests also run against a real PostgreSQL in CI, together with tests that only make
+sense on PostgreSQL; see [integration-testing.md](integration-testing.md).
+
 ## 1. Test levels
 
 | Level | Tests | What is real | What is replaced |
@@ -163,7 +166,8 @@ before the service is called; see the controller tests in section 3.
 | Input | Partition | Values tested | Tests |
 |---|---|---|---|
 | metric | I: owned by another client (404) | | `otherClientsMetricIsNotFound` |
-| `value` | V: ordinary numbers; the largest and smallest finite doubles | 35, -5; `±Double.MAX_VALUE` | `flagsAndStoresAnomaliesInTimestampOrder`, `acceptsLargestAndSmallestFiniteValues` |
+| `value` | V: ordinary numbers; the limits ±1e100 | 35, -5; 1e100, -1e100 | `flagsAndStoresAnomaliesInTimestampOrder`, `acceptsValuesOnTheMagnitudeLimit` |
+| `value` | I: finite but beyond ±1e100 (400, nothing stored) | next double above 1e100 and below -1e100; `±Double.MAX_VALUE` | `rejectsValuesJustBeyondTheMagnitudeLimitWithoutStoringAnything` |
 | `value` | I: not finite (400, nothing stored) | `NaN`, `+Infinity`, `-Infinity` | `rejectsNonFiniteValuesWithoutStoringAnything` |
 | timestamp vs. latest stored point | I: before it, equal to it (409) | 1 s before, equal | `rejectsTimestampBeforeLatestStoredPoint`, `rejectsTimestampNotAfterLatestStoredPoint` |
 | timestamp vs. latest stored point | V: just after it; no point stored yet | 1 ms after | `acceptsTimestampOneMillisecondAfterLatestStoredPoint`, `updatesStatisticsWithLatestTimestamp` |
@@ -357,13 +361,14 @@ replaced by the real repositories and database:
 
 ## 5. Bugs found by these tests
 
-Both bugs were found in the second iteration while writing the boundary tests above, and both
-are fixed.
+The first two bugs were found in the second iteration while writing the boundary tests above.
+The third was found in code review of those tests. All three are fixed.
 
 | Bug | Found by | Before | Fix |
 |---|---|---|---|
 | A client ID longer than 100 characters was accepted until the database refused to store it. | Boundary test one above the length of the `metric.client_id` column (`requireClientIdRejectsIdOneCharacterTooLong`, `clientIdLongerThan100CharactersIsBadRequest`) | registerMetric failed with an unhandled database error (`500`) instead of a client error | `MetricLookupService.requireClientId` rejects IDs over 100 characters with `400` and a clear message; documented in the README |
 | A data point value that is not a finite number was accepted. JSON has no literal for NaN, but the strings `"NaN"` and `"Infinity"` and a number too large for a double such as `1e309` are converted to non-finite doubles. | Invalid partition of `value` (`rejectsNonFiniteValuesWithoutStoringAnything`, `nonFiniteValuesAreRejectedAndNothingIsStored`) | The value was stored. The rolling mean and variance of the metric became NaN, so `ZSCORE` flagged nothing until the value left the window and `EWMA` never flagged anything again | `DataIngestionService.submit` rejects the whole batch with `400` before anything is stored; documented in the README |
+| A finite value near the largest double (for example `1.7e308`) was accepted. | Review of the non-finite fix: the boundary test used `Double.MAX_VALUE` with a `THRESHOLD` metric only, where nothing is squared. Now `rejectsValuesJustBeyondTheMagnitudeLimitWithoutStoringAnything` and `nonFiniteValuesAreRejectedAndNothingIsStored` | With `ZSCORE` or `EWMA` the variance overflowed, the score and expected range became infinite, and later anomalies were not flagged; the summary returned infinite statistics | Values outside -1e100 to 1e100 are rejected with `400` before anything is stored; documented in the README |
 
 ## 6. Running the tests
 

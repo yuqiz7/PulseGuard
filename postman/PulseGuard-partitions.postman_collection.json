@@ -2740,6 +2740,153 @@
           ]
         },
         {
+          "name": "value: just above 1e100",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Client-Id",
+                "value": "{{clientA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/metrics/{{thId}}/datapoints",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics",
+                "{{thId}}",
+                "datapoints"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"points\": [{\"timestamp\": \"2026-11-01T01:00:00Z\", \"value\": 1.0000000000000002e100}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error body has status and message\", () => { const b = pm.response.json(); pm.expect(b.status).to.eql(400); pm.expect(b.message).to.be.a(\"string\"); });",
+                  "pm.test(\"message mentions 1e100\", () => pm.expect(pm.response.json().message).to.include(\"1e100\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "value: just below -1e100",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Client-Id",
+                "value": "{{clientA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/metrics/{{thId}}/datapoints",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics",
+                "{{thId}}",
+                "datapoints"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"points\": [{\"timestamp\": \"2026-11-01T01:00:00Z\", \"value\": -1.0000000000000002e100}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error body has status and message\", () => { const b = pm.response.json(); pm.expect(b.status).to.eql(400); pm.expect(b.message).to.be.a(\"string\"); });",
+                  "pm.test(\"message mentions 1e100\", () => pm.expect(pm.response.json().message).to.include(\"1e100\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "value: largest finite double",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Client-Id",
+                "value": "{{clientA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/metrics/{{thId}}/datapoints",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics",
+                "{{thId}}",
+                "datapoints"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"points\": [{\"timestamp\": \"2026-11-01T01:00:00Z\", \"value\": 1.7976931348623157e308}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error body has status and message\", () => { const b = pm.response.json(); pm.expect(b.status).to.eql(400); pm.expect(b.message).to.be.a(\"string\"); });",
+                  "pm.test(\"message mentions 1e100\", () => pm.expect(pm.response.json().message).to.include(\"1e100\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "timestamp: missing",
           "request": {
             "method": "POST",
@@ -3118,6 +3265,54 @@
                 "exec": [
                   "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
                   "pm.test(\"processed in time order\", () => { const b = pm.response.json(); pm.expect(b.accepted).to.eql(2); pm.expect(b.results[0].value).to.eql(5); pm.expect(b.results[1].value).to.eql(7); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "value: 1e100 and -1e100 (boundaries)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Client-Id",
+                "value": "{{clientA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/metrics/{{thId}}/datapoints",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics",
+                "{{thId}}",
+                "datapoints"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"points\": [{\"timestamp\": \"2026-11-01T03:00:00Z\", \"value\": 1e100}, {\"timestamp\": \"2026-11-01T03:01:00Z\", \"value\": -1e100}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"accepted with finite scores\", () => { const b = pm.response.json(); pm.expect(b.accepted).to.eql(2); pm.expect(b.results.every(r => r.anomaly && Number.isFinite(r.score))).to.be.true; });"
                 ]
               }
             }
