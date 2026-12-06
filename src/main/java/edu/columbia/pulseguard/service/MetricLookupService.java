@@ -67,4 +67,14 @@ public class MetricLookupService {
     return metricRepository.findByIdAndClientId(metricId, owner)
         .orElseThrow(() -> new NotFoundException("Metric " + metricId + " not found"));
   }
+
+  /**
+   * Reads a metric again. Call after locking the metric's statistics, so that a rule change
+   * committed while waiting for the lock is seen.
+   *
+   * @param metric a metric loaded in the current transaction
+   */
+  public void reload(Metric metric) {
+    metricRepository.reload(metric);
+  }
 }

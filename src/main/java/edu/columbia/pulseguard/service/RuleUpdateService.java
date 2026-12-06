@@ -89,6 +89,8 @@ public class RuleUpdateService {
     MetricRule newRule = new MetricRule(request.method(), params, warmUpSamples);
     final MetricStatistics stats = statisticsRepository.findByIdForUpdate(metricId)
         .orElseGet(() -> new MetricStatistics(metricId));
+    // A rule update may have committed while this request waited for the lock.
+    lookupService.reload(metric);
 
     List<DataPoint> history = new ArrayList<>(dataPointRepository
         .findByMetricIdOrderByTsDesc(metricId, PageRequest.of(0, REPLAY_LIMIT)));
