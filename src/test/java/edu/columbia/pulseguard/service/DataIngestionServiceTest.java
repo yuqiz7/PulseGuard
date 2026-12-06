@@ -7,8 +7,10 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import edu.columbia.pulseguard.api.BadRequestException;
 import edu.columbia.pulseguard.api.ConflictException;
 import edu.columbia.pulseguard.api.NotFoundException;
 import edu.columbia.pulseguard.detection.DetectionEngine;
@@ -172,5 +174,57 @@ class DataIngestionServiceTest {
 
     assertThatThrownBy(() -> service.submit("intruder", METRIC_ID, List.of(point(1, 1.0))))
         .isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void rejectsNonFiniteValuesWithoutStoringAnything() {
+    Metric metric = new Metric("c", "temp", null, DetectionMethod.THRESHOLD,
+        Map.of(RuleParams.UPPER_BOUND, 30.0), 0);
+    when(metricRepository.findByIdAndClientId(METRIC_ID, "c")).thenReturn(Optional.of(metric));
+
+    for (double value : new double[] {Double.NaN, Double.POSITIVE_INFINITY,
+        Double.NEGATIVE_INFINITY}) {
+      assertThatThrownBy(() -> service.submit("c", METRIC_ID,
+          List.of(point(10, 1.0), point(20, value))))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("value must be a finite number");
+    }
+    verifyNoInteractions(statisticsRepository, dataPointRepository, anomalyRepository);
+  }
+
+  @Test
+  void acceptsLargestAndSmallestFiniteValues() {
+    givenThresholdMetric();
+
+    SubmitDataPointsResponse response = service.submit("c", METRIC_ID,
+        List.of(point(10, Double.MAX_VALUE), point(20, -Double.MAX_VALUE), point(30, 0.0)));
+
+    assertThat(response.accepted()).isEqualTo(3);
+    assertThat(response.results()).extracting(r -> r.anomaly())
+        .containsExactly(true, true, false);
+  }
+
+  @Test
+  void acceptsTimestampOneMillisecondAfterLatestStoredPoint() {
+    givenThresholdMetric();
+    stats.apply(DetectorState.empty(), T0.plusSeconds(100));
+    Instant justAfter = T0.plusSeconds(100).plusMillis(1);
+
+    SubmitDataPointsResponse response = service.submit("c", METRIC_ID,
+        List.of(new DataPointInput(justAfter, 1.0)));
+
+    assertThat(response.accepted()).isEqualTo(1);
+    assertThat(stats.getLastTs()).isEqualTo(justAfter);
+  }
+
+  @Test
+  void rejectsTimestampBeforeLatestStoredPoint() {
+    givenThresholdMetric();
+    stats.apply(DetectorState.empty(), T0.plusSeconds(100));
+
+    assertThatThrownBy(() -> service.submit("c", METRIC_ID, List.of(point(99, 1.0))))
+        .isInstanceOf(ConflictException.class)
+        .hasMessageContaining("must be after");
+    verify(dataPointRepository, never()).saveAll(anyList());
   }
 }

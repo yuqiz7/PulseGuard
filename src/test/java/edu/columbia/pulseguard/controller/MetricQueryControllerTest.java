@@ -168,4 +168,31 @@ class MetricQueryControllerTest {
         .andExpect(status().isBadRequest());
     verifyNoInteractions(anomalyQueryService);
   }
+
+  @Test
+  void invalidDryRunValueReturns400() throws Exception {
+    mockMvc.perform(put("/metrics/5/rule").param("dryRun", "maybe")
+            .header(ApiHeaders.CLIENT_ID, "c")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"method\":\"EWMA\"}"))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(ruleUpdateService);
+  }
+
+  @Test
+  void nonNumericMetricIdReturns400() throws Exception {
+    mockMvc.perform(get("/metrics/abc/summary").header(ApiHeaders.CLIENT_ID, "c")
+            .param("from", "2026-10-01T00:00:00Z").param("to", "2026-10-02T00:00:00Z"))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(summaryService);
+  }
+
+  @Test
+  void missingToReturns400() throws Exception {
+    mockMvc.perform(get("/metrics/5/summary").header(ApiHeaders.CLIENT_ID, "c")
+            .param("from", "2026-10-01T00:00:00Z"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Missing query parameter: to"));
+    verifyNoInteractions(summaryService);
+  }
 }

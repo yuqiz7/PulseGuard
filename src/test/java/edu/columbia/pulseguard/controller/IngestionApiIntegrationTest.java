@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.columbia.pulseguard.api.ApiHeaders;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -120,5 +121,41 @@ class IngestionApiIntegrationTest {
             .header(ApiHeaders.CLIENT_ID, client)
             .contentType(MediaType.APPLICATION_JSON).content(earlier))
         .andExpect(status().isConflict());
+  }
+
+  @Test
+  void clientIdLongerThan100CharactersIsBadRequest() throws Exception {
+    String body = "{\"name\":\"cpu\",\"method\":\"ZSCORE\"}";
+    String longest = "c".repeat(64) + UUID.randomUUID();
+    register(longest, body);
+
+    mockMvc.perform(post("/metrics").header(ApiHeaders.CLIENT_ID, longest + "x")
+            .contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("X-Client-Id must be at most 100 characters"));
+  }
+
+  @Test
+  void nonFiniteValuesAreRejectedAndNothingIsStored() throws Exception {
+    String client = "client-" + UUID.randomUUID();
+    long metricId = register(client,
+        "{\"name\":\"temp\",\"method\":\"THRESHOLD\",\"params\":{\"upperBound\":30}}");
+
+    for (String value : List.of("\"NaN\"", "\"Infinity\"", "\"-Infinity\"", "1e309")) {
+      mockMvc.perform(post("/metrics/" + metricId + "/datapoints")
+              .header(ApiHeaders.CLIENT_ID, client)
+              .contentType(MediaType.APPLICATION_JSON)
+              .content("{\"points\":[{\"timestamp\":\"2026-10-01T00:00:00Z\",\"value\":25},"
+                  + "{\"timestamp\":\"2026-10-01T00:01:00Z\",\"value\":" + value + "}]}"))
+          .andExpect(status().isBadRequest());
+    }
+
+    // The valid first point of the rejected batches was not stored, so its timestamp is free.
+    mockMvc.perform(post("/metrics/" + metricId + "/datapoints")
+            .header(ApiHeaders.CLIENT_ID, client)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"points\":[{\"timestamp\":\"2026-10-01T00:00:00Z\",\"value\":25}]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.accepted").value(1));
   }
 }

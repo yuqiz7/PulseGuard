@@ -156,4 +156,71 @@ class QueryServicesTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("bucket");
   }
+
+  @Test
+  void queryAcceptsLimitScoreAndRangeBoundaries() {
+    givenOwnedMetric();
+
+    assertThat(anomalyQueryService.query("c", METRIC_ID, FROM, TO, 0, 1).total()).isZero();
+    assertThat(anomalyQueryService.query("c", METRIC_ID, FROM, TO, 0,
+        AnomalyQueryService.MAX_LIMIT).total()).isZero();
+    assertThat(anomalyQueryService.query("c", METRIC_ID, FROM, FROM, 0, 10).anomalies())
+        .isEmpty();
+  }
+
+  @Test
+  void queryRejectsNegativeAndNonFiniteScore() {
+    givenOwnedMetric();
+
+    for (double minScore : new double[] {-0.001, Double.NaN, Double.POSITIVE_INFINITY}) {
+      assertThatThrownBy(
+          () -> anomalyQueryService.query("c", METRIC_ID, FROM, TO, minScore, 10))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("minScore");
+    }
+  }
+
+  @Test
+  void summaryAcceptsEverySpellingOfTheBuckets() {
+    givenOwnedMetric();
+
+    for (String bucket : List.of("hour", "1h", "HOUR", " 1H ")) {
+      assertThat(summaryService.summarize("c", METRIC_ID, FROM, TO, bucket).bucket())
+          .isEqualTo("hour");
+    }
+    for (String bucket : List.of("day", "1d", "Day")) {
+      assertThat(summaryService.summarize("c", METRIC_ID, FROM, TO, bucket).bucket())
+          .isEqualTo("day");
+    }
+  }
+
+  @Test
+  void summaryTreatsBlankBucketAsNoBucket() {
+    givenOwnedMetric();
+
+    assertThat(summaryService.summarize("c", METRIC_ID, FROM, TO, "").bucket()).isNull();
+    assertThat(summaryService.summarize("c", METRIC_ID, FROM, TO, "   ").bucket()).isNull();
+  }
+
+  @Test
+  void summaryRejectsBucketsThatOnlyLookValid() {
+    givenOwnedMetric();
+
+    for (String bucket : List.of("h", "2h", "hours", "month")) {
+      assertThatThrownBy(() -> summaryService.summarize("c", METRIC_ID, FROM, TO, bucket))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("bucket");
+    }
+  }
+
+  @Test
+  void summaryAcceptsEqualEndsAndRejectsInvertedRange() {
+    givenOwnedMetric();
+
+    assertThat(summaryService.summarize("c", METRIC_ID, FROM, FROM, null).overall().count())
+        .isZero();
+    assertThatThrownBy(() -> summaryService.summarize("c", METRIC_ID, TO, FROM, null))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("from must not be after to");
+  }
 }

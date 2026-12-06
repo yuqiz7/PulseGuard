@@ -1,6 +1,7 @@
 package edu.columbia.pulseguard.service;
 
 import edu.columbia.pulseguard.api.ApiHeaders;
+import edu.columbia.pulseguard.api.BadRequestException;
 import edu.columbia.pulseguard.api.NotFoundException;
 import edu.columbia.pulseguard.api.UnauthorizedException;
 import edu.columbia.pulseguard.model.Metric;
@@ -16,6 +17,9 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class MetricLookupService {
+
+  /** Longest accepted client ID; the same as the length of the metric.client_id column. */
+  public static final int MAX_CLIENT_ID_LENGTH = 100;
 
   private final MetricRepository metricRepository;
 
@@ -34,12 +38,18 @@ public class MetricLookupService {
    * @param clientId the header value
    * @return the trimmed client ID
    * @throws UnauthorizedException if the value is null or blank
+   * @throws BadRequestException if the value is longer than {@link #MAX_CLIENT_ID_LENGTH}
    */
   public String requireClientId(String clientId) {
     if (clientId == null || clientId.isBlank()) {
       throw new UnauthorizedException("Missing " + ApiHeaders.CLIENT_ID + " header");
     }
-    return clientId.trim();
+    String trimmed = clientId.trim();
+    if (trimmed.length() > MAX_CLIENT_ID_LENGTH) {
+      throw new BadRequestException(ApiHeaders.CLIENT_ID + " must be at most "
+          + MAX_CLIENT_ID_LENGTH + " characters");
+    }
+    return trimmed;
   }
 
   /**
@@ -49,6 +59,7 @@ public class MetricLookupService {
    * @param metricId the metric ID from the URL
    * @return the metric
    * @throws UnauthorizedException if the client ID is missing or blank
+   * @throws BadRequestException if the client ID is too long
    * @throws NotFoundException if the metric does not exist or belongs to another client
    */
   public Metric requireOwnedMetric(String clientId, Long metricId) {

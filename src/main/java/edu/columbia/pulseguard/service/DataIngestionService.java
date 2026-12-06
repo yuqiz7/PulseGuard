@@ -1,5 +1,6 @@
 package edu.columbia.pulseguard.service;
 
+import edu.columbia.pulseguard.api.BadRequestException;
 import edu.columbia.pulseguard.api.ConflictException;
 import edu.columbia.pulseguard.detection.AnomalyDetector;
 import edu.columbia.pulseguard.detection.DetectionEngine;
@@ -68,12 +69,14 @@ public class DataIngestionService {
    * @param points the submitted points, in any order
    * @return the verdict for every point, oldest first
    * @throws edu.columbia.pulseguard.api.NotFoundException if the metric is not the caller's
+   * @throws BadRequestException if a value is not a finite number
    * @throws ConflictException if a timestamp is repeated or not after the latest stored point
    */
   @Transactional
   public SubmitDataPointsResponse submit(String clientId, Long metricId,
       List<DataPointInput> points) {
     final Metric metric = lookupService.requireOwnedMetric(clientId, metricId);
+    requireFiniteValues(points);
     MetricStatistics stats = statisticsRepository.findByIdForUpdate(metricId)
         .orElseGet(() -> new MetricStatistics(metricId));
     List<DataPointInput> ordered = new ArrayList<>(points);
@@ -105,6 +108,21 @@ public class DataIngestionService {
     stats.apply(state, latest);
     statisticsRepository.save(stats);
     return new SubmitDataPointsResponse(metricId, results.size(), anomalies.size(), results);
+  }
+
+  /**
+   * Rejects NaN and infinite values. JSON has no literal for them, but a client can still send
+   * the strings "NaN" and "Infinity", or a number too large for a double such as 1e309. One
+   * such value would turn the rolling mean and variance into NaN, and nothing would be flagged
+   * afterwards.
+   */
+  private static void requireFiniteValues(List<DataPointInput> points) {
+    for (DataPointInput point : points) {
+      if (!Double.isFinite(point.value())) {
+        throw new BadRequestException(
+            "value must be a finite number (point at " + point.timestamp() + ")");
+      }
+    }
   }
 
   /**

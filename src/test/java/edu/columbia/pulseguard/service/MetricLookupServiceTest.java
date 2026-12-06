@@ -3,8 +3,10 @@ package edu.columbia.pulseguard.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import edu.columbia.pulseguard.api.BadRequestException;
 import edu.columbia.pulseguard.api.NotFoundException;
 import edu.columbia.pulseguard.api.UnauthorizedException;
 import edu.columbia.pulseguard.model.DetectionMethod;
@@ -71,5 +73,26 @@ class MetricLookupServiceTest {
   void requireOwnedMetricRejectsMissingClientId() {
     assertThatThrownBy(() -> service.requireOwnedMetric("", 5L))
         .isInstanceOf(UnauthorizedException.class);
+  }
+
+  @Test
+  void requireClientIdAcceptsShortestAndLongestAllowedId() {
+    String longest = "c".repeat(MetricLookupService.MAX_CLIENT_ID_LENGTH);
+
+    assertThat(service.requireClientId("c")).isEqualTo("c");
+    assertThat(service.requireClientId(longest)).isEqualTo(longest);
+    assertThat(service.requireClientId(" " + longest + " ")).isEqualTo(longest);
+  }
+
+  @Test
+  void requireClientIdRejectsIdOneCharacterTooLong() {
+    String tooLong = "c".repeat(MetricLookupService.MAX_CLIENT_ID_LENGTH + 1);
+
+    assertThatThrownBy(() -> service.requireClientId(tooLong))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage("X-Client-Id must be at most 100 characters");
+    assertThatThrownBy(() -> service.requireOwnedMetric(tooLong, 5L))
+        .isInstanceOf(BadRequestException.class);
+    verifyNoInteractions(metricRepository);
   }
 }

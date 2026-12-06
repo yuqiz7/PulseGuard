@@ -130,4 +130,93 @@ class RuleValidatorTest {
     assertThatThrownBy(() -> RuleValidator.normalizeWarmUp(DetectionMethod.EWMA, 10_001))
         .isInstanceOf(BadRequestException.class);
   }
+
+  @Test
+  void acceptsWindowSizesJustInsideTheRange() {
+    for (double windowSize : new double[] {3.0, 9_999.0}) {
+      assertThat(RuleValidator.normalizeParams(DetectionMethod.ZSCORE,
+          Map.of(RuleParams.WINDOW_SIZE, windowSize)))
+          .containsEntry(RuleParams.WINDOW_SIZE, windowSize);
+    }
+  }
+
+  @Test
+  void rejectsZeroNegativeAndAlmostTwoWindowSizes() {
+    for (double windowSize : new double[] {0.0, -30.0, 1.999}) {
+      assertThatThrownBy(() -> RuleValidator.normalizeParams(DetectionMethod.ZSCORE,
+          Map.of(RuleParams.WINDOW_SIZE, windowSize)))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("windowSize");
+    }
+  }
+
+  @Test
+  void zthresholdJustAboveZeroIsAcceptedAndJustBelowIsRejected() {
+    assertThat(RuleValidator.normalizeParams(DetectionMethod.ZSCORE,
+        Map.of(RuleParams.Z_THRESHOLD, 0.001))).containsEntry(RuleParams.Z_THRESHOLD, 0.001);
+    assertThatThrownBy(() -> RuleValidator.normalizeParams(DetectionMethod.ZSCORE,
+        Map.of(RuleParams.Z_THRESHOLD, -0.001)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("zThreshold");
+  }
+
+  @Test
+  void alphaJustInsideTheIntervalIsAcceptedAndJustOutsideIsRejected() {
+    for (double alpha : new double[] {0.001, 0.999}) {
+      assertThat(RuleValidator.normalizeParams(DetectionMethod.EWMA,
+          Map.of(RuleParams.ALPHA, alpha))).containsEntry(RuleParams.ALPHA, alpha);
+    }
+    for (double alpha : new double[] {-0.001, 1.001}) {
+      assertThatThrownBy(() -> RuleValidator.normalizeParams(DetectionMethod.EWMA,
+          Map.of(RuleParams.ALPHA, alpha)))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("alpha");
+    }
+  }
+
+  @Test
+  void toleranceJustAboveZeroIsAcceptedAndZeroIsRejected() {
+    assertThat(RuleValidator.normalizeParams(DetectionMethod.EWMA,
+        Map.of(RuleParams.TOLERANCE, 0.001))).containsEntry(RuleParams.TOLERANCE, 0.001);
+    assertThatThrownBy(() -> RuleValidator.normalizeParams(DetectionMethod.EWMA,
+        Map.of(RuleParams.TOLERANCE, 0.0)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("tolerance");
+  }
+
+  @Test
+  void rejectsInfiniteValues() {
+    for (double value : new double[] {Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+      assertThatThrownBy(() -> RuleValidator.normalizeParams(DetectionMethod.THRESHOLD,
+          Map.of(RuleParams.UPPER_BOUND, value)))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("must be a number");
+    }
+  }
+
+  @Test
+  void thresholdAcceptsLowerBoundOnlyAndBoundsInOrder() {
+    assertThat(RuleValidator.normalizeParams(DetectionMethod.THRESHOLD,
+        Map.of(RuleParams.LOWER_BOUND, -5.0))).containsOnlyKeys(RuleParams.LOWER_BOUND);
+    assertThat(RuleValidator.normalizeParams(DetectionMethod.THRESHOLD,
+        Map.of(RuleParams.LOWER_BOUND, 9.999, RuleParams.UPPER_BOUND, 10.0)))
+        .containsEntry(RuleParams.LOWER_BOUND, 9.999)
+        .containsEntry(RuleParams.UPPER_BOUND, 10.0);
+  }
+
+  @Test
+  void thresholdRejectsLowerBoundAboveUpperBound() {
+    assertThatThrownBy(() -> RuleValidator.normalizeParams(DetectionMethod.THRESHOLD,
+        Map.of(RuleParams.LOWER_BOUND, 10.001, RuleParams.UPPER_BOUND, 10.0)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("lowerBound must be less than upperBound");
+  }
+
+  @Test
+  void warmUpBoundariesAreAccepted() {
+    assertThat(RuleValidator.normalizeWarmUp(DetectionMethod.ZSCORE, 1)).isEqualTo(1);
+    assertThat(RuleValidator.normalizeWarmUp(DetectionMethod.ZSCORE, 9_999)).isEqualTo(9_999);
+    assertThat(RuleValidator.normalizeWarmUp(DetectionMethod.THRESHOLD,
+        RuleValidator.MAX_WARM_UP_SAMPLES)).isEqualTo(RuleValidator.MAX_WARM_UP_SAMPLES);
+  }
 }
