@@ -21,6 +21,7 @@ service that implements those five operations. It needs Python 3.8+ and no third
 
 import argparse
 import csv
+import hashlib
 import http.client
 import json
 import os
@@ -134,6 +135,20 @@ def safe_name(text):
     return cleaned or "server"
 
 
+def instance_name(server):
+    """The name used in a server's state file, alert log and generated client ID.
+
+    A server name that safe_name would change gets a short hash of the original name appended,
+    so that two different names (say "web 01" and "web/01") never share one identity.
+    """
+    exact = server.strip()
+    cleaned = safe_name(exact)
+    if cleaned == exact:
+        return cleaned
+    digest = hashlib.sha256(exact.encode("utf-8")).hexdigest()[:8]
+    return "%s-%s" % (cleaned[:31], digest)
+
+
 # --------------------------------------------------------------------------------------------
 # The service API
 # --------------------------------------------------------------------------------------------
@@ -245,7 +260,7 @@ class AgentState:
 
     @classmethod
     def file_for(cls, state_dir, server):
-        return Path(state_dir or cls.default_dir()) / (safe_name(server) + ".json")
+        return Path(state_dir or cls.default_dir()) / (instance_name(server) + ".json")
 
     @classmethod
     def load(cls, state_dir, server):
@@ -276,7 +291,7 @@ class AgentState:
                     % (server, state.client_id))
             return state
         if client_id is None:
-            client_id = "health-agent-%s-%s" % (safe_name(server), secrets.token_hex(3))
+            client_id = "health-agent-%s-%s" % (instance_name(server), secrets.token_hex(3))
         state = cls(cls.file_for(state_dir, server), server, client_id)
         state.save()
         return state
@@ -629,7 +644,7 @@ def cmd_run(args, out, sleep=time.sleep, now=utc_now):
     source = make_source(args.source)
     state = AgentState.load_or_create(args.state_dir, args.server, args.client_id)
     api = PulseGuardApi(args.base_url, state.client_id)
-    alert_log = args.alert_log or state.path.with_name(safe_name(args.server) + "-alerts.log")
+    alert_log = args.alert_log or state.path.with_name(instance_name(args.server) + "-alerts.log")
     monitor = Monitor(api, state, source, rule, alert_log, out)
     out.write("PulseGuard health agent: server %s, client ID %s, service %s\n"
               % (state.server, state.client_id, api.base_url))

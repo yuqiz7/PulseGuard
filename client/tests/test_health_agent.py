@@ -36,6 +36,9 @@ def unused_url():
         return "http://127.0.0.1:%d" % probe.getsockname()[1]
 
 
+FAR_FUTURE = "2100-01-01T00:00:00Z"
+
+
 class AgentTestCase(unittest.TestCase):
     """Shared fixture: a fresh test double of the service and an empty state directory."""
 
@@ -53,6 +56,10 @@ class AgentTestCase(unittest.TestCase):
         out = io.StringIO()
         full = list(argv) + ["--base-url", url or self.url,
                              "--state-dir", state_dir or self.state_dir]
+        if argv[0] in ("timeline", "summary") and "--to" not in argv:
+            # run_agent sends readings faster than one per millisecond, so the last ones are
+            # stamped slightly ahead of the clock. A fixed end keeps them inside the range.
+            full += ["--to", FAR_FUTURE]
         return health_agent.main(full, out=out), out.getvalue()
 
     def run_agent(self, server, source, *extra, **kwargs):
@@ -114,6 +121,18 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(health_agent.safe_name("  "), "server")
         self.assertEqual(len(health_agent.safe_name("x" * 41)), 40)
         self.assertEqual(health_agent.safe_name("x" * 40), "x" * 40)
+
+    def test_instance_name_keeps_plain_names_and_separates_altered_ones(self):
+        self.assertEqual(health_agent.instance_name("web-01"), "web-01")
+        self.assertEqual(health_agent.instance_name(" web-01 "), "web-01")
+        spaced = health_agent.instance_name("web 01")
+        slashed = health_agent.instance_name("web/01")
+        self.assertRegex(spaced, r"^web-01-[0-9a-f]{8}$")
+        self.assertRegex(slashed, r"^web-01-[0-9a-f]{8}$")
+        self.assertNotEqual(spaced, slashed)
+        self.assertEqual(spaced, health_agent.instance_name("web 01"))
+        self.assertEqual(len(health_agent.instance_name("x" * 41)), 40)
+        self.assertRegex(health_agent.instance_name("../../etc"), r"^[A-Za-z0-9._-]+$")
 
     def test_format_instant_always_has_milliseconds(self):
         moment = datetime(2026, 12, 1, 10, 0, 0, 250000, tzinfo=timezone.utc)
@@ -232,6 +251,15 @@ class StateTests(unittest.TestCase):
         two = health_agent.AgentState.load_or_create(self.state_dir, "web-02")
         self.assertNotEqual(one.client_id, two.client_id)
         self.assertNotEqual(one.path, two.path)
+
+    def test_server_names_that_differ_only_in_unsupported_characters_stay_apart(self):
+        one = health_agent.AgentState.load_or_create(self.state_dir, "web 01")
+        two = health_agent.AgentState.load_or_create(self.state_dir, "web/01")
+        self.assertNotEqual(one.path, two.path)
+        self.assertNotEqual(one.client_id, two.client_id)
+        self.assertEqual(one.path.parent, Path(self.state_dir))
+        again = health_agent.AgentState.load_or_create(self.state_dir, "web 01")
+        self.assertEqual(again.client_id, one.client_id)
 
     def test_two_installations_with_the_same_server_name_get_different_ids(self):
         with tempfile.TemporaryDirectory() as other_dir:

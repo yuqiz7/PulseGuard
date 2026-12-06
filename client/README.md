@@ -60,6 +60,10 @@ Both are in `~/.pulseguard-agent/` (on Windows `C:\Users\<name>\.pulseguard-agen
   Delete it to start over as a new instance.
 - `<server>-alerts.log`: one line per alert (`--alert-log` changes the location).
 
+A server name with characters other than letters, digits, `.`, `_` and `-` (or longer than 40
+characters) is stored under a cleaned-up name plus a short hash of the original, so two different
+names never share a state file or client ID.
+
 ## Exit codes
 
 | Code | Meaning |
