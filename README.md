@@ -76,7 +76,7 @@ the changes below it reports none (`reports/pmd/after.html`).
 | CyclomaticComplexity, CognitiveComplexity, NPathComplexity | 8 | Split the long methods in `ZscoreDetector`, `EwmaDetector`, `ThresholdDetector` and `RuleValidator` into smaller named helpers; behaviour is unchanged and the existing tests pass |
 | UncommentedEmptyConstructor | 4 | Commented why the JPA entities need an empty constructor |
 | AvoidLiteralsInIfCondition | 4 | Named the minimum window size (2) as a constant in two places; allowed comparison with `0.0` in the ruleset, like the default `0` |
-| MissingSerialVersionUID | 1 | Added `serialVersionUID` to `ApiException` |
+| MissingSerialVersionUID | 1 | Added `serialVersionUID` to `ApiException`, and to its four subclasses, which the Maven run reported in addition (it resolves types, the command-line run for the first report did not) |
 | UselessParentheses | 1 | Removed them in `MetricSummaryService` |
 | UseUtilityClass | 1 | Suppressed on `PulseGuardApplication` with a comment: Spring has to instantiate the class |
 | UseConcurrentHashMap | 3 | Rule excluded: the maps are local to one request or owned by one entity, never shared between threads |
