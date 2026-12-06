@@ -14,7 +14,7 @@ found. All tests named here run with `./mvnw test` and in CI.
 | Internal integration | `controller/MetricIngestionControllerTest`, `controller/MetricQueryControllerTest` | Controller + request mapping + bean validation + `GlobalExceptionHandler` | Services are Mockito mocks |
 | Internal integration | `controller/IngestionApiIntegrationTest`, `controller/QueryApiIntegrationTest`, `PulseGuardApplicationTests` | The whole application: controllers, services, detection engine, repositories | Database is in-memory H2 |
 | External integration | `repository/*RepositoryTest` (`@DataJpaTest`) | Our repository interfaces, entity mappings and queries, run by Hibernate against a SQL database | Database is in-memory H2 in PostgreSQL mode |
-| API (over HTTP) | `postman/*.postman_collection.json`, run by Newman in CI | The packaged service started as a separate process | Nothing |
+| API (over HTTP) | `postman/*.postman_collection.json`, run by Newman in CI; partitions in [api-testing.md](api-testing.md) | The packaged service started as a separate process | Nothing |
 
 Test classes mirror the package of the class they test. Each test class builds its fixture in
 one `@BeforeEach` method (the service under test and its mocks) and shares small helper methods
