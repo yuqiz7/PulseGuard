@@ -21,6 +21,7 @@
     <java.version>17</java.version>
     <jacoco.version>0.8.13</jacoco.version>
     <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
+    <pmd.plugin.version>3.26.0</pmd.plugin.version>
     <cloud-sql-socket-factory.version>1.30.2</cloud-sql-socket-factory.version>
   </properties>
 
@@ -112,6 +113,31 @@
         <executions>
           <execution>
             <id>checkstyle-check</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Static analysis: PMD with the rules in config/pmd/ruleset.xml (main sources).
+           Runs in the verify phase and fails the build on any violation. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-pmd-plugin</artifactId>
+        <version>${pmd.plugin.version}</version>
+        <configuration>
+          <rulesets>
+            <ruleset>${project.basedir}/config/pmd/ruleset.xml</ruleset>
+          </rulesets>
+          <targetJdk>${java.version}</targetJdk>
+          <linkXRef>false</linkXRef>
+          <printFailingErrors>true</printFailingErrors>
+          <failOnViolation>true</failOnViolation>
+        </configuration>
+        <executions>
+          <execution>
+            <id>pmd-check</id>
             <phase>verify</phase>
             <goals>
               <goal>check</goal>

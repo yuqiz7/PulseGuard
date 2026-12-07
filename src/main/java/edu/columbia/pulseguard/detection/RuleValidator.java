@@ -39,20 +39,7 @@ public final class RuleValidator {
    */
   public static Map<String, Double> normalizeParams(DetectionMethod method,
       Map<String, Double> params) {
-    Map<String, Double> result = new HashMap<>();
-    if (params != null) {
-      Set<String> allowed = ALLOWED_KEYS.get(method);
-      for (Map.Entry<String, Double> entry : params.entrySet()) {
-        if (!allowed.contains(entry.getKey())) {
-          throw new BadRequestException("Unknown parameter '" + entry.getKey() + "' for "
-              + method + "; allowed: " + new TreeSet<>(allowed));
-        }
-        if (entry.getValue() == null || !Double.isFinite(entry.getValue())) {
-          throw new BadRequestException("Parameter '" + entry.getKey() + "' must be a number");
-        }
-        result.put(entry.getKey(), entry.getValue());
-      }
-    }
+    Map<String, Double> result = knownFiniteParams(method, params);
     switch (method) {
       case ZSCORE:
         return normalizeZscore(result);
@@ -82,6 +69,26 @@ public final class RuleValidator {
           "warmUpSamples must be between 0 and " + MAX_WARM_UP_SAMPLES);
     }
     return warmUpSamples;
+  }
+
+  private static Map<String, Double> knownFiniteParams(DetectionMethod method,
+      Map<String, Double> params) {
+    Map<String, Double> result = new HashMap<>();
+    if (params == null) {
+      return result;
+    }
+    Set<String> allowed = ALLOWED_KEYS.get(method);
+    for (Map.Entry<String, Double> entry : params.entrySet()) {
+      if (!allowed.contains(entry.getKey())) {
+        throw new BadRequestException("Unknown parameter '" + entry.getKey() + "' for "
+            + method + "; allowed: " + new TreeSet<>(allowed));
+      }
+      if (entry.getValue() == null || !Double.isFinite(entry.getValue())) {
+        throw new BadRequestException("Parameter '" + entry.getKey() + "' must be a number");
+      }
+      result.put(entry.getKey(), entry.getValue());
+    }
+    return result;
   }
 
   private static Map<String, Double> normalizeZscore(Map<String, Double> params) {

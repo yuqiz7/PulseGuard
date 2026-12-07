@@ -2,6 +2,8 @@
 
 The service runs on PostgreSQL (Cloud SQL), but `./mvnw test` uses an in-memory H2 database.
 These tests run the code against a real PostgreSQL 16, to check what H2 cannot show us.
+The partitions and boundaries of the tests that run on both databases are listed in
+[testing.md](testing.md).
 
 ## How they run
 

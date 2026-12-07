@@ -5,7 +5,7 @@ collections in `postman/`, run headless by Newman in CI against the packaged ser
 
 | Collection | Purpose | Requests |
 |---|---|---|
-| `PulseGuard-partitions.postman_collection.json` | One request per equivalence partition or boundary value of every input of every endpoint, listed in the tables below | 152 |
+| `PulseGuard-partitions.postman_collection.json` | One request per equivalence partition or boundary value of every input of every endpoint, listed in the tables below | 156 |
 | `PulseGuard.postman_collection.json` | The main use of each endpoint in the order a client calls them | 22 |
 | `PulseGuard-demo.postman_collection.json` | Three unrelated client programs using the service, as shown in the demo | 15 |
 
@@ -115,6 +115,9 @@ Newman result of this collection as the `api-partition-report` artifact.
 | value | not a number | invalid | 400 | value: text |
 | value | NaN | invalid | 400 | value: NaN |
 | value | infinite | invalid | 400 | value: Infinity |
+| value | just above 1e100 | invalid, just above boundary | 400 | value: just above 1e100 |
+| value | just below -1e100 | invalid, just below boundary | 400 | value: just below -1e100 |
+| value | largest finite double | invalid | 400 | value: largest finite double |
 | timestamp | missing | invalid | 400 | timestamp: missing |
 | timestamp | not a timestamp | invalid | 400 | timestamp: not ISO-8601 |
 | timestamp | = latest stored | invalid, boundary | 409 | timestamp: equal to the latest stored one |
@@ -122,6 +125,7 @@ Newman result of this collection as the `api-partition-report` artifact.
 | timestamp | duplicate in the batch | invalid | 409 | timestamp: repeated inside one batch |
 | timestamp | one valid point, one stale point | invalid, nothing stored | 409 | timestamp: one stale point rejects the whole batch |
 | timestamp | > latest stored, unordered in the batch | valid, sorted first | 200 | timestamp: unordered batch after the latest stored one |
+| value | 1e100, -1e100 | valid, boundaries | 200 | value: 1e100 and -1e100 (boundaries) |
 | points | 1001 points | invalid, just above boundary | 400 | batch: 1001 points |
 | points | 1000 points | valid, upper boundary | 200 | batch: 1000 points (upper boundary) |
 | value (ZSCORE) | during warm-up; after warm-up above and below the z limit | valid; three detection outcomes | 200 | ZSCORE: warm-up, spike and normal value |

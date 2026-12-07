@@ -42,9 +42,14 @@ public final class ThresholdDetector implements AnomalyDetector {
       throw new IllegalArgumentException("Expected THRESHOLD detection method");
     }
 
-    Double lower = rule.params().get(RuleParams.LOWER_BOUND);
-    Double upper = rule.params().get(RuleParams.UPPER_BOUND);
+    validateBounds(rule.params().get(RuleParams.LOWER_BOUND),
+        rule.params().get(RuleParams.UPPER_BOUND));
+    if (rule.warmUpSamples() < 0) {
+      throw new IllegalArgumentException("Warm-up samples cannot be negative");
+    }
+  }
 
+  private static void validateBounds(Double lower, Double upper) {
     if (lower == null || upper == null) {
       throw new IllegalArgumentException("Both threshold bounds are required");
     }
@@ -53,9 +58,6 @@ public final class ThresholdDetector implements AnomalyDetector {
     }
     if (lower > upper) {
       throw new IllegalArgumentException("Lower bound cannot exceed upper bound");
-    }
-    if (rule.warmUpSamples() < 0) {
-      throw new IllegalArgumentException("Warm-up samples cannot be negative");
     }
   }
 

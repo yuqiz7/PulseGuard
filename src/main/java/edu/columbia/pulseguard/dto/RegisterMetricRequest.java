@@ -19,6 +19,7 @@ import java.util.Map;
  * @param params optional detection parameters; defaults are applied for missing keys
  * @param warmUpSamples optional warm-up count (default 10, or 0 for THRESHOLD)
  */
+@SuppressWarnings("PMD.UnusedPrivateField") // The constants are used in the annotations.
 public record RegisterMetricRequest(
     @NotBlank @Size(max = 100)
     @Pattern(regexp = NO_NUL, message = NO_NUL_MESSAGE) String name,

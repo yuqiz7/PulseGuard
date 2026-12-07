@@ -18,6 +18,9 @@ public class DetectionEngine implements AnomalyDetector {
   /** Floor for the standard deviation, so a constant series does not divide by zero. */
   static final double MIN_STDDEV = 1e-9;
 
+  /** A standard deviation needs at least this many observations. */
+  private static final int MIN_WINDOW_SAMPLES = 2;
+
   /**
    * Judges one value against the state before it.
    *
@@ -79,7 +82,7 @@ public class DetectionEngine implements AnomalyDetector {
 
   private DetectionResult evaluateZscore(MetricRule rule, DetectorState state, double value) {
     List<Double> window = state.window();
-    if (window.size() < 2) {
+    if (window.size() < MIN_WINDOW_SAMPLES) {
       return notAnomalous(value);
     }
     double mean = window.stream().mapToDouble(Double::doubleValue).average().orElse(value);
