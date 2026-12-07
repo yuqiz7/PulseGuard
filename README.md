@@ -68,8 +68,7 @@ violation. Run this before opening a pull request.
 
 PMD checks the main sources with the rules in `config/pmd/ruleset.xml`: the error-prone, best
 practices, performance, multithreading and security categories, the complexity rules from the
-design category, and two rules Checkstyle does not have. CI runs it as part of `./mvnw verify`
-and uploads the report as the `pmd-report` artifact.
+design category, and two rules Checkstyle does not have. Local builds run PMD during `./mvnw verify`. CI runs `./mvnw -B compile pmd:check` as a separate step and uploads `target/pmd.xml` as the `pmd-report` artifact.
 
 The first run reported 24 violations (`reports/pmd/before.txt`, `reports/pmd/before.html`). After
 the changes below it reports none (`reports/pmd/after.html`).
@@ -89,6 +88,22 @@ The code merged afterwards with the PostgreSQL tests added three findings, handl
 the `409` for a concurrent duplicate name now keeps the database exception as its cause
 (PreserveStackTrace), and two constants used only inside annotations are suppressed with a comment
 (UnusedPrivateField, a false positive).
+
+#### Timestamp precision in summary trends
+
+PulseGuard stores timestamps to microsecond precision. `SummaryCalculator.hoursSince()`
+converted both timestamps to milliseconds before subtracting them. Two readings one
+microsecond apart could therefore appear simultaneous, causing the service to return
+`null` for the trend.
+
+We added the PMD rule `AvoidMillisecondInstantDifference` to flag subtraction of two
+`Instant.toEpochMilli()` results. PMD 7.7.0 found one violation in `hoursSince()`.
+The fix uses `Duration.between()` to preserve the elapsed time. The regression test
+`computesTrendForPointsOneMicrosecondApart` checks that a rise from 2 to 3 in one
+microsecond produces a trend of 3.6 billion units per hour.
+
+With the same ruleset, PMD reported [one violation before the fix](reports/pmd/trend-precision/before.xml)
+and [zero violations after the fix](reports/pmd/trend-precision/after.xml).
 
 ### Integration tests against PostgreSQL
 

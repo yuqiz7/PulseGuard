@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pmd xmlns="http://pmd.sourceforge.net/report/2.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://pmd.sourceforge.net/report/2.0.0 https://pmd.github.io/schema/report_2_0_0.xsd" version="7.7.0" timestamp="2026-12-07T15:39:51.355">
+<file name="C:\Users\jax66\IdeaProjects\PulseGuard\src\main\java\edu\columbia\pulseguard\service\SummaryCalculator.java">
+<violation beginline="73" endline="73" begincolumn="12" endcolumn="55" rule="AvoidMillisecondInstantDifference" ruleset="PulseGuard rules" package="edu.columbia.pulseguard.service" class="SummaryCalculator" method="hoursSince" priority="2">
+Use Duration.between for elapsed time to preserve sub-millisecond precision.
+</violation>
+</file>
+<suppressedviolation filename="C:\Users\jax66\IdeaProjects\PulseGuard\src\main\java\edu\columbia\pulseguard\PulseGuardApplication.java" suppressiontype="@suppresswarnings" msg="This utility class has a non-private constructor" usermsg=""></suppressedviolation>
+</pmd>
