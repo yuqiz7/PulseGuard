@@ -48,4 +48,21 @@
 
   <rule ref="category/java/codestyle.xml/UselessParentheses"/>
   <rule ref="category/java/documentation.xml/UncommentedEmptyConstructor"/>
+
+  <!-- service timestamps retain microseconds -->
+  <rule name="AvoidMillisecondInstantDifference" language="java"
+        class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Use Duration.between for elapsed time to preserve sub-millisecond precision.">
+    <description>Subtracting two epoch-millisecond conversions truncates both timestamps
+      before the interval is calculated.</description>
+    <priority>2</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+          //InfixExpression[@Operator = '-']
+            [count(MethodCall[pmd-java:matchesSig("java.time.Instant#toEpochMilli()")]) = 2]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
 </ruleset>

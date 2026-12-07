@@ -54,6 +54,15 @@ class SummaryCalculatorTest {
   }
 
   @Test
+  void computesTrendForPointsOneMicrosecondApart() {
+    SummaryStats stats = SummaryCalculator.summarize(List.of(
+        new DataPoint(1L, T0, 2.0, false, 0),
+        new DataPoint(1L, T0.plusNanos(1_000), 3.0, false, 0)));
+
+    assertThat(stats.trendPerHour()).isCloseTo(3_600_000_000.0, within(0.001));
+  }
+
+  @Test
   void decreasingSeriesHasNegativeTrend() {
     SummaryStats stats = SummaryCalculator.summarize(List.of(
         point(0, 10.0, false), point(2, 6.0, false)));
