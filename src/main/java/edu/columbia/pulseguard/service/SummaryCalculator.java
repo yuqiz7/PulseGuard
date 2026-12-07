@@ -2,6 +2,7 @@ package edu.columbia.pulseguard.service;
 
 import edu.columbia.pulseguard.dto.SummaryStats;
 import edu.columbia.pulseguard.model.DataPoint;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -11,6 +12,7 @@ import java.util.List;
  */
 public final class SummaryCalculator {
 
+  private static final double NANOS_PER_SECOND = 1_000_000_000.0;
   private static final double SECONDS_PER_HOUR = 3600.0;
 
   private SummaryCalculator() {
@@ -70,6 +72,7 @@ public final class SummaryCalculator {
   }
 
   private static double hoursSince(Instant origin, Instant ts) {
-    return (ts.toEpochMilli() - origin.toEpochMilli()) / 1000.0 / SECONDS_PER_HOUR;
+    Duration elapsed = Duration.between(origin, ts);
+    return (elapsed.getSeconds() + elapsed.getNano() / NANOS_PER_SECOND) / SECONDS_PER_HOUR;
   }
 }

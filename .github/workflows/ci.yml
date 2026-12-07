@@ -17,8 +17,10 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Run PMD on the service
+        run: chmod +x mvnw && ./mvnw -B compile pmd:check
       - name: Build, test and check style
-        run: chmod +x mvnw && ./mvnw -B verify
+        run: ./mvnw -B verify -Dpmd.skip=true
       - name: Client unit tests
         run: python3 -m unittest discover -s client/tests -v
       - name: Upload coverage report
