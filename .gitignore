@@ -23,3 +23,7 @@ data/
 .idea/
 *.iml
 .vscode/
+
+# Python bytecode caches (client)
+__pycache__/
+*.pyc

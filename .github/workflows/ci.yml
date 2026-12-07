@@ -1,4 +1,5 @@
-# Builds, tests and style-checks every push to main and every pull request.
+# Builds, tests and style-checks every push to main and every pull request, then runs the API
+# tests and the client's end-to-end tests against a running service.
 name: CI
 
 on:
@@ -18,6 +19,8 @@ jobs:
           cache: maven
       - name: Build, test and check style
         run: chmod +x mvnw && ./mvnw -B verify
+      - name: Client unit tests
+        run: python3 -m unittest discover -s client/tests -v
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
@@ -64,6 +67,15 @@ jobs:
         run: npx --yes newman run postman/PulseGuard.postman_collection.json
       - name: Run demo collection with Newman
         run: npx --yes newman run postman/PulseGuard-demo.postman_collection.json --env-var baseUrl=http://localhost:8080
+      - name: End-to-end tests (client against the running service)
+        run: python3 client/e2e/run_e2e.py --base-url http://localhost:8080 --report e2e-report.txt
+      - name: Upload end-to-end report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: e2e-report.txt
+          if-no-files-found: ignore
       - name: Show service log on failure
         if: failure()
         run: cat app.log
