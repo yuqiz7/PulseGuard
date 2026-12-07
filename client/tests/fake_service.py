@@ -213,6 +213,8 @@ class FakePulseGuard:
     def _owner(client_id):
         if client_id is None or not client_id.strip():
             raise ApiError(401, "Missing %s header" % CLIENT_ID_HEADER)
+        if len(client_id.strip()) > 100:
+            raise ApiError(400, "X-Client-Id must be at most 100 characters")
         return client_id.strip()
 
     def _owned(self, client_id, metric_id):
@@ -268,6 +270,13 @@ class FakePulseGuard:
             except (TypeError, ValueError):
                 raise ApiError(400, "Malformed JSON request body")
         metric = self._owned(client_id, metric_id)
+        for moment, value in parsed:
+            if not math.isfinite(value):
+                raise ApiError(400, "value must be a finite number (point at %s)"
+                               % format_instant(moment))
+            if abs(value) > 1e100:
+                raise ApiError(400, "value must be between -1e100 and 1e100 (point at %s)"
+                               % format_instant(moment))
         parsed.sort(key=lambda item: item[0])
         previous = metric["lastTs"]
         for moment, _ in parsed:
