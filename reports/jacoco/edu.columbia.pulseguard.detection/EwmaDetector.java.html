@@ -82,10 +82,10 @@ import edu.columbia.pulseguard.model.DetectionMethod;
 
 <span class="fc" id="L83">    double alpha = rule.param(RuleParams.ALPHA, RuleParams.DEFAULT_ALPHA);</span>
 <span class="fc" id="L84">    double tolerance = rule.param(RuleParams.TOLERANCE, RuleParams.DEFAULT_TOLERANCE);</span>
-<span class="fc bfc" id="L85" title="All 6 branches covered.">    if (!Double.isFinite(alpha) || alpha &lt;= 0.0 || alpha &gt;= 1.0) {</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">    if (!isValidAlpha(alpha)) {</span>
 <span class="fc" id="L86">      throw new IllegalArgumentException(&quot;EWMA alpha must be strictly between 0 and 1&quot;);</span>
     }
-<span class="fc bfc" id="L88" title="All 4 branches covered.">    if (!Double.isFinite(tolerance) || tolerance &lt;= 0.0) {</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">    if (!isPositiveFinite(tolerance)) {</span>
 <span class="fc" id="L89">      throw new IllegalArgumentException(&quot;EWMA tolerance must be positive and finite&quot;);</span>
     }
 <span class="pc bpc" id="L91" title="1 of 2 branches missed.">    if (rule.warmUpSamples() &lt; 0) {</span>
@@ -97,23 +97,36 @@ import edu.columbia.pulseguard.model.DetectionMethod;
 <span class="pc bpc" id="L97" title="1 of 2 branches missed.">    if (state.sampleCount() &lt; 0) {</span>
 <span class="nc" id="L98">      throw new IllegalArgumentException(&quot;Sample count cannot be negative&quot;);</span>
     }
-<span class="fc bfc" id="L100" title="All 2 branches covered.">    if (state.sampleCount() == 0) {</span>
-<span class="fc" id="L101">      return;</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">    if (state.sampleCount() &gt; 0) {</span>
+<span class="fc" id="L101">      validateStatistics(state.ewma(), state.ewmaVariance());</span>
     }
-<span class="pc bpc" id="L103" title="1 of 4 branches missed.">    if (state.ewma() == null || state.ewmaVariance() == null) {</span>
-<span class="fc" id="L104">      throw new IllegalArgumentException(&quot;EWMA state is incomplete&quot;);</span>
+<span class="fc" id="L103">  }</span>
+
+  private static void validateStatistics(Double mean, Double variance) {
+<span class="pc bpc" id="L106" title="1 of 4 branches missed.">    if (mean == null || variance == null) {</span>
+<span class="fc" id="L107">      throw new IllegalArgumentException(&quot;EWMA state is incomplete&quot;);</span>
     }
-<span class="pc bpc" id="L106" title="1 of 2 branches missed.">    if (!Double.isFinite(state.ewma())</span>
-<span class="pc bpc" id="L107" title="1 of 2 branches missed.">        || !Double.isFinite(state.ewmaVariance())</span>
-<span class="fc bfc" id="L108" title="All 2 branches covered.">        || state.ewmaVariance() &lt; 0.0) {</span>
-<span class="fc" id="L109">      throw new IllegalArgumentException(&quot;EWMA state is invalid&quot;);</span>
+<span class="pc bpc" id="L109" title="1 of 4 branches missed.">    if (!Double.isFinite(mean) || !isNonNegativeFinite(variance)) {</span>
+<span class="fc" id="L110">      throw new IllegalArgumentException(&quot;EWMA state is invalid&quot;);</span>
     }
-<span class="fc" id="L111">  }</span>
+<span class="fc" id="L112">  }</span>
+
+  private static boolean isValidAlpha(double alpha) {
+<span class="fc bfc" id="L115" title="All 4 branches covered.">    return isPositiveFinite(alpha) &amp;&amp; alpha &lt; 1.0;</span>
+  }
+
+  private static boolean isPositiveFinite(double number) {
+<span class="fc bfc" id="L119" title="All 4 branches covered.">    return Double.isFinite(number) &amp;&amp; number &gt; 0.0;</span>
+  }
+
+  private static boolean isNonNegativeFinite(double number) {
+<span class="pc bpc" id="L123" title="1 of 4 branches missed.">    return Double.isFinite(number) &amp;&amp; number &gt;= 0.0;</span>
+  }
 
   private void validateValue(double value) {
-<span class="fc bfc" id="L114" title="All 2 branches covered.">    if (!Double.isFinite(value)) {</span>
-<span class="fc" id="L115">      throw new IllegalArgumentException(&quot;Metric value must be finite&quot;);</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">    if (!Double.isFinite(value)) {</span>
+<span class="fc" id="L128">      throw new IllegalArgumentException(&quot;Metric value must be finite&quot;);</span>
     }
-<span class="fc" id="L117">  }</span>
+<span class="fc" id="L130">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

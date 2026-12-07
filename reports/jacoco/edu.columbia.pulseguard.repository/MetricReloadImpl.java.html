@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MetricReloadImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">pulseguard</a> &gt; <a href="index.source.html" class="el_package">edu.columbia.pulseguard.repository</a> &gt; <span class="el_source">MetricReloadImpl.java</span></div><h1>MetricReloadImpl.java</h1><pre class="source lang-java linenums">package edu.columbia.pulseguard.repository;
+
+import edu.columbia.pulseguard.model.Metric;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
+// AI-generated: Claude (Anthropic)
+/**
+ * Implements {@link MetricReload}; Spring Data finds this class by its name.
+ */
+<span class="fc" id="L11">public class MetricReloadImpl implements MetricReload {</span>
+
+  @PersistenceContext
+  private EntityManager entityManager;
+
+  @Override
+  public void reload(Metric metric) {
+<span class="fc" id="L18">    entityManager.refresh(metric);</span>
+<span class="fc" id="L19">  }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

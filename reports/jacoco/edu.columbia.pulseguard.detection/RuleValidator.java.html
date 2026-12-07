@@ -39,29 +39,16 @@ public final class RuleValidator {
    */
   public static Map&lt;String, Double&gt; normalizeParams(DetectionMethod method,
       Map&lt;String, Double&gt; params) {
-<span class="fc" id="L42">    Map&lt;String, Double&gt; result = new HashMap&lt;&gt;();</span>
-<span class="fc bfc" id="L43" title="All 2 branches covered.">    if (params != null) {</span>
-<span class="fc" id="L44">      Set&lt;String&gt; allowed = ALLOWED_KEYS.get(method);</span>
-<span class="fc bfc" id="L45" title="All 2 branches covered.">      for (Map.Entry&lt;String, Double&gt; entry : params.entrySet()) {</span>
-<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (!allowed.contains(entry.getKey())) {</span>
-<span class="fc" id="L47">          throw new BadRequestException(&quot;Unknown parameter '&quot; + entry.getKey() + &quot;' for &quot;</span>
-              + method + &quot;; allowed: &quot; + new TreeSet&lt;&gt;(allowed));
-        }
-<span class="fc bfc" id="L50" title="All 4 branches covered.">        if (entry.getValue() == null || !Double.isFinite(entry.getValue())) {</span>
-<span class="fc" id="L51">          throw new BadRequestException(&quot;Parameter '&quot; + entry.getKey() + &quot;' must be a number&quot;);</span>
-        }
-<span class="fc" id="L53">        result.put(entry.getKey(), entry.getValue());</span>
-<span class="fc" id="L54">      }</span>
-    }
-<span class="pc bpc" id="L56" title="1 of 4 branches missed.">    switch (method) {</span>
+<span class="fc" id="L42">    Map&lt;String, Double&gt; result = knownFiniteParams(method, params);</span>
+<span class="pc bpc" id="L43" title="1 of 4 branches missed.">    switch (method) {</span>
       case ZSCORE:
-<span class="fc" id="L58">        return normalizeZscore(result);</span>
+<span class="fc" id="L45">        return normalizeZscore(result);</span>
       case EWMA:
-<span class="fc" id="L60">        return normalizeEwma(result);</span>
+<span class="fc" id="L47">        return normalizeEwma(result);</span>
       case THRESHOLD:
-<span class="fc" id="L62">        return normalizeThreshold(result);</span>
+<span class="fc" id="L49">        return normalizeThreshold(result);</span>
       default:
-<span class="nc" id="L64">        throw new BadRequestException(&quot;Unsupported detection method: &quot; + method);</span>
+<span class="nc" id="L51">        throw new BadRequestException(&quot;Unsupported detection method: &quot; + method);</span>
     }
   }
 
@@ -74,57 +61,77 @@ public final class RuleValidator {
    * @throws BadRequestException if the value is negative or too large
    */
   public static int normalizeWarmUp(DetectionMethod method, Integer warmUpSamples) {
-<span class="fc bfc" id="L77" title="All 2 branches covered.">    if (warmUpSamples == null) {</span>
-<span class="fc bfc" id="L78" title="All 2 branches covered.">      return method == DetectionMethod.THRESHOLD ? 0 : RuleParams.DEFAULT_WARM_UP_SAMPLES;</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">    if (warmUpSamples == null) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">      return method == DetectionMethod.THRESHOLD ? 0 : RuleParams.DEFAULT_WARM_UP_SAMPLES;</span>
     }
-<span class="fc bfc" id="L80" title="All 4 branches covered.">    if (warmUpSamples &lt; 0 || warmUpSamples &gt; MAX_WARM_UP_SAMPLES) {</span>
-<span class="fc" id="L81">      throw new BadRequestException(</span>
+<span class="fc bfc" id="L67" title="All 4 branches covered.">    if (warmUpSamples &lt; 0 || warmUpSamples &gt; MAX_WARM_UP_SAMPLES) {</span>
+<span class="fc" id="L68">      throw new BadRequestException(</span>
           &quot;warmUpSamples must be between 0 and &quot; + MAX_WARM_UP_SAMPLES);
     }
-<span class="fc" id="L84">    return warmUpSamples;</span>
+<span class="fc" id="L71">    return warmUpSamples;</span>
+  }
+
+  private static Map&lt;String, Double&gt; knownFiniteParams(DetectionMethod method,
+      Map&lt;String, Double&gt; params) {
+<span class="fc" id="L76">    Map&lt;String, Double&gt; result = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">    if (params == null) {</span>
+<span class="fc" id="L78">      return result;</span>
+    }
+<span class="fc" id="L80">    Set&lt;String&gt; allowed = ALLOWED_KEYS.get(method);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">    for (Map.Entry&lt;String, Double&gt; entry : params.entrySet()) {</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">      if (!allowed.contains(entry.getKey())) {</span>
+<span class="fc" id="L83">        throw new BadRequestException(&quot;Unknown parameter '&quot; + entry.getKey() + &quot;' for &quot;</span>
+            + method + &quot;; allowed: &quot; + new TreeSet&lt;&gt;(allowed));
+      }
+<span class="fc bfc" id="L86" title="All 4 branches covered.">      if (entry.getValue() == null || !Double.isFinite(entry.getValue())) {</span>
+<span class="fc" id="L87">        throw new BadRequestException(&quot;Parameter '&quot; + entry.getKey() + &quot;' must be a number&quot;);</span>
+      }
+<span class="fc" id="L89">      result.put(entry.getKey(), entry.getValue());</span>
+<span class="fc" id="L90">    }</span>
+<span class="fc" id="L91">    return result;</span>
   }
 
   private static Map&lt;String, Double&gt; normalizeZscore(Map&lt;String, Double&gt; params) {
-<span class="fc" id="L88">    double windowSize = params.getOrDefault(RuleParams.WINDOW_SIZE,</span>
-<span class="fc" id="L89">        RuleParams.DEFAULT_WINDOW_SIZE);</span>
-<span class="fc bfc" id="L90" title="All 6 branches covered.">    if (windowSize != Math.rint(windowSize) || windowSize &lt; 2 || windowSize &gt; MAX_WINDOW_SIZE) {</span>
-<span class="fc" id="L91">      throw new BadRequestException(</span>
+<span class="fc" id="L95">    double windowSize = params.getOrDefault(RuleParams.WINDOW_SIZE,</span>
+<span class="fc" id="L96">        RuleParams.DEFAULT_WINDOW_SIZE);</span>
+<span class="fc bfc" id="L97" title="All 6 branches covered.">    if (windowSize != Math.rint(windowSize) || windowSize &lt; 2 || windowSize &gt; MAX_WINDOW_SIZE) {</span>
+<span class="fc" id="L98">      throw new BadRequestException(</span>
           &quot;windowSize must be a whole number between 2 and &quot; + MAX_WINDOW_SIZE);
     }
-<span class="fc" id="L94">    double threshold = params.getOrDefault(RuleParams.Z_THRESHOLD,</span>
-<span class="fc" id="L95">        RuleParams.DEFAULT_Z_THRESHOLD);</span>
-<span class="fc bfc" id="L96" title="All 2 branches covered.">    if (threshold &lt;= 0) {</span>
-<span class="fc" id="L97">      throw new BadRequestException(&quot;zThreshold must be greater than 0&quot;);</span>
+<span class="fc" id="L101">    double threshold = params.getOrDefault(RuleParams.Z_THRESHOLD,</span>
+<span class="fc" id="L102">        RuleParams.DEFAULT_Z_THRESHOLD);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">    if (threshold &lt;= 0) {</span>
+<span class="fc" id="L104">      throw new BadRequestException(&quot;zThreshold must be greater than 0&quot;);</span>
     }
-<span class="fc" id="L99">    params.put(RuleParams.WINDOW_SIZE, windowSize);</span>
-<span class="fc" id="L100">    params.put(RuleParams.Z_THRESHOLD, threshold);</span>
-<span class="fc" id="L101">    return params;</span>
+<span class="fc" id="L106">    params.put(RuleParams.WINDOW_SIZE, windowSize);</span>
+<span class="fc" id="L107">    params.put(RuleParams.Z_THRESHOLD, threshold);</span>
+<span class="fc" id="L108">    return params;</span>
   }
 
   private static Map&lt;String, Double&gt; normalizeEwma(Map&lt;String, Double&gt; params) {
-<span class="fc" id="L105">    double alpha = params.getOrDefault(RuleParams.ALPHA, RuleParams.DEFAULT_ALPHA);</span>
-<span class="fc bfc" id="L106" title="All 4 branches covered.">    if (alpha &lt;= 0 || alpha &gt;= 1) {</span>
-<span class="fc" id="L107">      throw new BadRequestException(&quot;alpha must be between 0 and 1 (exclusive)&quot;);</span>
+<span class="fc" id="L112">    double alpha = params.getOrDefault(RuleParams.ALPHA, RuleParams.DEFAULT_ALPHA);</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">    if (alpha &lt;= 0 || alpha &gt;= 1) {</span>
+<span class="fc" id="L114">      throw new BadRequestException(&quot;alpha must be between 0 and 1 (exclusive)&quot;);</span>
     }
-<span class="fc" id="L109">    double tolerance = params.getOrDefault(RuleParams.TOLERANCE, RuleParams.DEFAULT_TOLERANCE);</span>
-<span class="fc bfc" id="L110" title="All 2 branches covered.">    if (tolerance &lt;= 0) {</span>
-<span class="fc" id="L111">      throw new BadRequestException(&quot;tolerance must be greater than 0&quot;);</span>
+<span class="fc" id="L116">    double tolerance = params.getOrDefault(RuleParams.TOLERANCE, RuleParams.DEFAULT_TOLERANCE);</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">    if (tolerance &lt;= 0) {</span>
+<span class="fc" id="L118">      throw new BadRequestException(&quot;tolerance must be greater than 0&quot;);</span>
     }
-<span class="fc" id="L113">    params.put(RuleParams.ALPHA, alpha);</span>
-<span class="fc" id="L114">    params.put(RuleParams.TOLERANCE, tolerance);</span>
-<span class="fc" id="L115">    return params;</span>
+<span class="fc" id="L120">    params.put(RuleParams.ALPHA, alpha);</span>
+<span class="fc" id="L121">    params.put(RuleParams.TOLERANCE, tolerance);</span>
+<span class="fc" id="L122">    return params;</span>
   }
 
   private static Map&lt;String, Double&gt; normalizeThreshold(Map&lt;String, Double&gt; params) {
-<span class="fc" id="L119">    Double lower = params.get(RuleParams.LOWER_BOUND);</span>
-<span class="fc" id="L120">    Double upper = params.get(RuleParams.UPPER_BOUND);</span>
-<span class="fc bfc" id="L121" title="All 4 branches covered.">    if (lower == null &amp;&amp; upper == null) {</span>
-<span class="fc" id="L122">      throw new BadRequestException(&quot;THRESHOLD requires lowerBound and/or upperBound&quot;);</span>
+<span class="fc" id="L126">    Double lower = params.get(RuleParams.LOWER_BOUND);</span>
+<span class="fc" id="L127">    Double upper = params.get(RuleParams.UPPER_BOUND);</span>
+<span class="fc bfc" id="L128" title="All 4 branches covered.">    if (lower == null &amp;&amp; upper == null) {</span>
+<span class="fc" id="L129">      throw new BadRequestException(&quot;THRESHOLD requires lowerBound and/or upperBound&quot;);</span>
     }
-<span class="pc bpc" id="L124" title="1 of 6 branches missed.">    if (lower != null &amp;&amp; upper != null &amp;&amp; lower &gt;= upper) {</span>
-<span class="fc" id="L125">      throw new BadRequestException(&quot;lowerBound must be less than upperBound&quot;);</span>
+<span class="fc bfc" id="L131" title="All 6 branches covered.">    if (lower != null &amp;&amp; upper != null &amp;&amp; lower &gt;= upper) {</span>
+<span class="fc" id="L132">      throw new BadRequestException(&quot;lowerBound must be less than upperBound&quot;);</span>
     }
-<span class="fc" id="L127">    return params;</span>
+<span class="fc" id="L134">    return params;</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -59,7 +59,8 @@ public class Metric {
 
   /** Required by JPA. */
 <span class="fc" id="L61">  protected Metric() {</span>
-<span class="fc" id="L62">  }</span>
+    // Hibernate creates entities through this constructor and then sets the fields.
+<span class="fc" id="L63">  }</span>
 
   /**
    * Creates a new metric; the creation time is set to now.
@@ -72,46 +73,46 @@ public class Metric {
    * @param warmUpSamples number of initial points that are stored but never flagged
    */
   public Metric(String clientId, String name, String unit, DetectionMethod method,
-<span class="fc" id="L75">      Map&lt;String, Double&gt; params, int warmUpSamples) {</span>
-<span class="fc" id="L76">    this.clientId = clientId;</span>
-<span class="fc" id="L77">    this.name = name;</span>
-<span class="fc" id="L78">    this.unit = unit;</span>
-<span class="fc" id="L79">    this.method = method;</span>
-<span class="fc" id="L80">    this.params = new HashMap&lt;&gt;(params);</span>
-<span class="fc" id="L81">    this.warmUpSamples = warmUpSamples;</span>
-<span class="fc" id="L82">    this.createdAt = Instant.now();</span>
-<span class="fc" id="L83">  }</span>
+<span class="fc" id="L76">      Map&lt;String, Double&gt; params, int warmUpSamples) {</span>
+<span class="fc" id="L77">    this.clientId = clientId;</span>
+<span class="fc" id="L78">    this.name = name;</span>
+<span class="fc" id="L79">    this.unit = unit;</span>
+<span class="fc" id="L80">    this.method = method;</span>
+<span class="fc" id="L81">    this.params = new HashMap&lt;&gt;(params);</span>
+<span class="fc" id="L82">    this.warmUpSamples = warmUpSamples;</span>
+<span class="fc" id="L83">    this.createdAt = Instant.now();</span>
+<span class="fc" id="L84">  }</span>
 
   public Long getId() {
-<span class="fc" id="L86">    return id;</span>
+<span class="fc" id="L87">    return id;</span>
   }
 
   public String getClientId() {
-<span class="fc" id="L90">    return clientId;</span>
+<span class="fc" id="L91">    return clientId;</span>
   }
 
   public String getName() {
-<span class="fc" id="L94">    return name;</span>
+<span class="fc" id="L95">    return name;</span>
   }
 
   public String getUnit() {
-<span class="fc" id="L98">    return unit;</span>
+<span class="fc" id="L99">    return unit;</span>
   }
 
   public DetectionMethod getMethod() {
-<span class="fc" id="L102">    return method;</span>
+<span class="fc" id="L103">    return method;</span>
   }
 
   public Map&lt;String, Double&gt; getParams() {
-<span class="fc" id="L106">    return Collections.unmodifiableMap(params);</span>
+<span class="fc" id="L107">    return Collections.unmodifiableMap(params);</span>
   }
 
   public int getWarmUpSamples() {
-<span class="fc" id="L110">    return warmUpSamples;</span>
+<span class="fc" id="L111">    return warmUpSamples;</span>
   }
 
   public Instant getCreatedAt() {
-<span class="fc" id="L114">    return createdAt;</span>
+<span class="fc" id="L115">    return createdAt;</span>
   }
 
   /**
@@ -122,9 +123,9 @@ public class Metric {
    * @param warmUpSamples the new warm-up sample count
    */
   public void updateRule(DetectionMethod method, Map&lt;String, Double&gt; params, int warmUpSamples) {
-<span class="fc" id="L125">    this.method = method;</span>
-<span class="fc" id="L126">    this.params = new HashMap&lt;&gt;(params);</span>
-<span class="fc" id="L127">    this.warmUpSamples = warmUpSamples;</span>
-<span class="fc" id="L128">  }</span>
+<span class="fc" id="L126">    this.method = method;</span>
+<span class="fc" id="L127">    this.params = new HashMap&lt;&gt;(params);</span>
+<span class="fc" id="L128">    this.warmUpSamples = warmUpSamples;</span>
+<span class="fc" id="L129">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -52,7 +52,7 @@ public class AnomalyQueryService {
       double minScore, int limit) {
 <span class="fc" id="L53">    lookupService.requireOwnedMetric(clientId, metricId);</span>
 <span class="fc" id="L54">    RangeValidator.requireValidRange(from, to);</span>
-<span class="pc bpc" id="L55" title="1 of 4 branches missed.">    if (!Double.isFinite(minScore) || minScore &lt; 0) {</span>
+<span class="fc bfc" id="L55" title="All 4 branches covered.">    if (!Double.isFinite(minScore) || minScore &lt; 0) {</span>
 <span class="fc" id="L56">      throw new BadRequestException(&quot;minScore must be a number greater than or equal to 0&quot;);</span>
     }
 <span class="fc bfc" id="L58" title="All 4 branches covered.">    if (limit &lt; 1 || limit &gt; MAX_LIMIT) {</span>

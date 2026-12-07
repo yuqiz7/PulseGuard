@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
  */
 public abstract class ApiException extends RuntimeException {
 
+  private static final long serialVersionUID = 1L;
+
   private final HttpStatus status;
 
   /**
@@ -18,12 +20,12 @@ public abstract class ApiException extends RuntimeException {
    * @param message the error message returned to the client
    */
   protected ApiException(HttpStatus status, String message) {
-<span class="fc" id="L21">    super(message);</span>
-<span class="fc" id="L22">    this.status = status;</span>
-<span class="fc" id="L23">  }</span>
+<span class="fc" id="L23">    super(message);</span>
+<span class="fc" id="L24">    this.status = status;</span>
+<span class="fc" id="L25">  }</span>
 
   public HttpStatus getStatus() {
-<span class="fc" id="L26">    return status;</span>
+<span class="fc" id="L28">    return status;</span>
   }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
