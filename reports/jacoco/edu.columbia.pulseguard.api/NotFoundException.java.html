@@ -8,13 +8,15 @@ import org.springframework.http.HttpStatus;
  */
 public class NotFoundException extends ApiException {
 
+  private static final long serialVersionUID = 1L;
+
   /**
    * Creates the error.
    *
    * @param message the error message returned to the client
    */
   public NotFoundException(String message) {
-<span class="fc" id="L17">    super(HttpStatus.NOT_FOUND, message);</span>
-<span class="fc" id="L18">  }</span>
+<span class="fc" id="L19">    super(HttpStatus.NOT_FOUND, message);</span>
+<span class="fc" id="L20">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

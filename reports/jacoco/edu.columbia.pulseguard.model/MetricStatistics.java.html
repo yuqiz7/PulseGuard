@@ -38,31 +38,32 @@ public class MetricStatistics {
 
   /** Required by JPA. */
 <span class="fc" id="L40">  protected MetricStatistics() {</span>
-<span class="fc" id="L41">  }</span>
+    // Hibernate creates entities through this constructor and then sets the fields.
+<span class="fc" id="L42">  }</span>
 
   /**
    * Creates empty statistics for a newly registered metric.
    *
    * @param metricId the metric these statistics belong to
    */
-<span class="fc" id="L48">  public MetricStatistics(Long metricId) {</span>
-<span class="fc" id="L49">    this.metricId = metricId;</span>
-<span class="fc" id="L50">  }</span>
+<span class="fc" id="L49">  public MetricStatistics(Long metricId) {</span>
+<span class="fc" id="L50">    this.metricId = metricId;</span>
+<span class="fc" id="L51">  }</span>
 
   public Long getMetricId() {
-<span class="fc" id="L53">    return metricId;</span>
+<span class="fc" id="L54">    return metricId;</span>
   }
 
   public long getSampleCount() {
-<span class="fc" id="L57">    return sampleCount;</span>
+<span class="fc" id="L58">    return sampleCount;</span>
   }
 
   public Double getEwma() {
-<span class="fc" id="L61">    return ewma;</span>
+<span class="fc" id="L62">    return ewma;</span>
   }
 
   public Double getEwmaVariance() {
-<span class="fc" id="L65">    return ewmaVariance;</span>
+<span class="fc" id="L66">    return ewmaVariance;</span>
   }
 
   /**
@@ -71,7 +72,7 @@ public class MetricStatistics {
    * @return the latest timestamp, or null if no point has been stored yet
    */
   public Instant getLastTs() {
-<span class="fc" id="L74">    return lastTs;</span>
+<span class="fc" id="L75">    return lastTs;</span>
   }
 
   /**
@@ -81,7 +82,7 @@ public class MetricStatistics {
    * @return the state to pass to the detection engine
    */
   public DetectorState toDetectorState(List&lt;Double&gt; recentValues) {
-<span class="fc" id="L84">    return new DetectorState(sampleCount, ewma, ewmaVariance, recentValues);</span>
+<span class="fc" id="L85">    return new DetectorState(sampleCount, ewma, ewmaVariance, recentValues);</span>
   }
 
   /**
@@ -91,10 +92,10 @@ public class MetricStatistics {
    * @param latestTs timestamp of the last processed point, or null if none
    */
   public void apply(DetectorState state, Instant latestTs) {
-<span class="fc" id="L94">    this.sampleCount = state.sampleCount();</span>
-<span class="fc" id="L95">    this.ewma = state.ewma();</span>
-<span class="fc" id="L96">    this.ewmaVariance = state.ewmaVariance();</span>
-<span class="fc" id="L97">    this.lastTs = latestTs;</span>
-<span class="fc" id="L98">  }</span>
+<span class="fc" id="L95">    this.sampleCount = state.sampleCount();</span>
+<span class="fc" id="L96">    this.ewma = state.ewma();</span>
+<span class="fc" id="L97">    this.ewmaVariance = state.ewmaVariance();</span>
+<span class="fc" id="L98">    this.lastTs = latestTs;</span>
+<span class="fc" id="L99">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

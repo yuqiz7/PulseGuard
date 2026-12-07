@@ -14,7 +14,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 CLIENT_DIR = Path(__file__).resolve().parent.parent
@@ -394,6 +394,29 @@ class RunTests(AgentTestCase):
         self.assertNotIn("Registered", text)
         self.assertEqual(len(self.registrations()), 2)
         self.assertEqual([len(m["points"]) for m in self.fake.metrics.values()], [29, 29])
+
+    def test_restarted_agent_continues_after_its_last_timestamp(self):
+        self.run_agent("web-01", WEB_01, "--count", "1")
+        # Pretend the previous run stamped its last reading an hour ahead of the clock.
+        path = health_agent.AgentState.file_for(self.state_dir, "web-01")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        ahead = health_agent.utc_now().replace(microsecond=0) + timedelta(hours=1)
+        data["services"][self.url]["lastTimestamp"] = health_agent.format_instant(ahead)
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+        code, text = self.run_agent("web-01", WEB_01, "--count", "2")
+
+        self.assertEqual(code, health_agent.EXIT_OK)
+        self.assertNotIn("REJECTED", text)
+        state = health_agent.AgentState.load(self.state_dir, "web-01")
+        self.assertEqual(state.last_timestamp(self.url), ahead + timedelta(milliseconds=2))
+        self.assertEqual([len(m["points"]) for m in self.fake.metrics.values()], [3, 3])
+
+    def test_unreadable_last_timestamp_is_ignored(self):
+        state = health_agent.AgentState.load_or_create(self.state_dir, "web-01")
+        state.services[self.url] = {"lastTimestamp": "yesterday"}
+        self.assertIsNone(state.last_timestamp(self.url))
+        self.assertIsNone(state.last_timestamp("http://other.example"))
 
     def test_count_limits_the_number_of_readings(self):
         code, text = self.run_agent("web-01", WEB_01, "--count", "5")

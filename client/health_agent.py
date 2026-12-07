@@ -308,6 +308,19 @@ class AgentState:
         self.metrics(base_url).pop(name, None)
         self.save()
 
+    def last_timestamp(self, base_url):
+        """Time of the last reading stamped for the given service, or None."""
+        text = self.services.get(base_url, {}).get("lastTimestamp")
+        try:
+            moment = datetime.strptime(text, "%Y-%m-%dT%H:%M:%S.%fZ")
+        except (TypeError, ValueError):
+            return None
+        return moment.replace(tzinfo=timezone.utc)
+
+    def remember_timestamp(self, base_url, moment):
+        self.services.setdefault(base_url, {})["lastTimestamp"] = format_instant(moment)
+        self.save()
+
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         data = {"server": self.server, "clientId": self.client_id, "services": self.services}
@@ -526,7 +539,9 @@ class Monitor:
         self.pending = {name: [] for name in source.names}
         self.sent = 0
         self.anomalies = 0
-        self.last_timestamp = None
+        # Kept in the state file, so a restarted agent never stamps a reading at or before one
+        # it already sent (the service would reject it).
+        self.last_timestamp = state.last_timestamp(api.base_url)
 
     def metric_ids(self):
         return self.state.metrics(self.api.base_url)
@@ -567,6 +582,7 @@ class Monitor:
         if self.last_timestamp is not None and moment <= self.last_timestamp:
             moment = self.last_timestamp + timedelta(milliseconds=1)
         self.last_timestamp = moment
+        self.state.remember_timestamp(self.api.base_url, moment)
         return moment
 
     def tick(self, now=utc_now):

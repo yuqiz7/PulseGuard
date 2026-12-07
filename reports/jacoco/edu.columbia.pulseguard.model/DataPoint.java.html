@@ -40,7 +40,8 @@ public class DataPoint {
 
   /** Required by JPA. */
 <span class="fc" id="L42">  protected DataPoint() {</span>
-<span class="fc" id="L43">  }</span>
+    // Hibernate creates entities through this constructor and then sets the fields.
+<span class="fc" id="L44">  }</span>
 
   /**
    * Creates a data point.
@@ -51,36 +52,36 @@ public class DataPoint {
    * @param anomaly whether the point was flagged as an anomaly
    * @param score the anomaly score computed for the point
    */
-<span class="fc" id="L54">  public DataPoint(Long metricId, Instant ts, double value, boolean anomaly, double score) {</span>
-<span class="fc" id="L55">    this.metricId = metricId;</span>
-<span class="fc" id="L56">    this.ts = ts;</span>
-<span class="fc" id="L57">    this.value = value;</span>
-<span class="fc" id="L58">    this.anomaly = anomaly;</span>
-<span class="fc" id="L59">    this.score = score;</span>
-<span class="fc" id="L60">  }</span>
+<span class="fc" id="L55">  public DataPoint(Long metricId, Instant ts, double value, boolean anomaly, double score) {</span>
+<span class="fc" id="L56">    this.metricId = metricId;</span>
+<span class="fc" id="L57">    this.ts = ts;</span>
+<span class="fc" id="L58">    this.value = value;</span>
+<span class="fc" id="L59">    this.anomaly = anomaly;</span>
+<span class="fc" id="L60">    this.score = score;</span>
+<span class="fc" id="L61">  }</span>
 
   public Long getId() {
-<span class="nc" id="L63">    return id;</span>
+<span class="nc" id="L64">    return id;</span>
   }
 
   public Long getMetricId() {
-<span class="fc" id="L67">    return metricId;</span>
+<span class="fc" id="L68">    return metricId;</span>
   }
 
   public Instant getTs() {
-<span class="fc" id="L71">    return ts;</span>
+<span class="fc" id="L72">    return ts;</span>
   }
 
   public double getValue() {
-<span class="fc" id="L75">    return value;</span>
+<span class="fc" id="L76">    return value;</span>
   }
 
   public boolean isAnomaly() {
-<span class="fc" id="L79">    return anomaly;</span>
+<span class="fc" id="L80">    return anomaly;</span>
   }
 
   public double getScore() {
-<span class="fc" id="L83">    return score;</span>
+<span class="fc" id="L84">    return score;</span>
   }
 
   /**
@@ -90,8 +91,8 @@ public class DataPoint {
    * @param score the new anomaly score
    */
   public void setVerdict(boolean anomaly, double score) {
-<span class="fc" id="L93">    this.anomaly = anomaly;</span>
-<span class="fc" id="L94">    this.score = score;</span>
-<span class="fc" id="L95">  }</span>
+<span class="fc" id="L94">    this.anomaly = anomaly;</span>
+<span class="fc" id="L95">    this.score = score;</span>
+<span class="fc" id="L96">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

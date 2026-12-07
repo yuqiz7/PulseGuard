@@ -70,13 +70,13 @@ public class MetricSummaryService {
 <span class="fc" id="L70">            SummaryCalculator.summarize(entry.getValue())));</span>
 <span class="fc" id="L71">      }</span>
     }
-<span class="fc bfc" id="L73" title="All 4 branches covered.">    String bucketName = unit == null ? null : (unit == ChronoUnit.HOURS ? &quot;hour&quot; : &quot;day&quot;);</span>
+<span class="fc bfc" id="L73" title="All 4 branches covered.">    String bucketName = unit == null ? null : unit == ChronoUnit.HOURS ? &quot;hour&quot; : &quot;day&quot;;</span>
 <span class="fc" id="L74">    return new MetricSummaryResponse(metricId, from, to, SummaryCalculator.summarize(points),</span>
         bucketName, buckets);
   }
 
   private static ChronoUnit parseBucket(String bucket) {
-<span class="pc bpc" id="L79" title="1 of 4 branches missed.">    if (bucket == null || bucket.isBlank()) {</span>
+<span class="fc bfc" id="L79" title="All 4 branches covered.">    if (bucket == null || bucket.isBlank()) {</span>
 <span class="fc" id="L80">      return null;</span>
     }
 <span class="fc bfc" id="L82" title="All 3 branches covered.">    switch (bucket.trim().toLowerCase(Locale.ROOT)) {</span>

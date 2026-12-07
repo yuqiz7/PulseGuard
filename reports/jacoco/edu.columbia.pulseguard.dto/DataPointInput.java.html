@@ -2,6 +2,7 @@
 
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 // AI-generated: Claude (Anthropic)
 /**
@@ -10,6 +11,19 @@ import java.time.Instant;
  * @param timestamp ISO-8601 timestamp, e.g. 2026-10-26T14:00:00Z
  * @param value the numeric value
  */
-<span class="fc" id="L13">public record DataPointInput(@NotNull Instant timestamp, @NotNull Double value) {</span>
+public record DataPointInput(@NotNull Instant timestamp, @NotNull Double value) {
+
+  /**
+   * Drops digits finer than a microsecond, which the database cannot store, so that the order
+   * check compares the same timestamp that is saved.
+   *
+   * @param timestamp the timestamp sent by the client
+   * @param value the numeric value
+   */
+<span class="fc" id="L23">  public DataPointInput {</span>
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">    if (timestamp != null) {</span>
+<span class="fc" id="L25">      timestamp = timestamp.truncatedTo(ChronoUnit.MICROS);</span>
+    }
+<span class="fc" id="L27">  }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

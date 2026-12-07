@@ -3,6 +3,7 @@
 import edu.columbia.pulseguard.model.DetectionMethod;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.Map;
 
@@ -10,17 +11,24 @@ import java.util.Map;
 /**
  * Request body of registerMetric (POST /metrics).
  *
+ * &lt;p&gt;Text fields must not contain the NUL character, which PostgreSQL cannot store.
+ *
  * @param name metric name, unique for the calling client
  * @param unit optional unit label
  * @param method detection method: ZSCORE, EWMA or THRESHOLD
  * @param params optional detection parameters; defaults are applied for missing keys
  * @param warmUpSamples optional warm-up count (default 10, or 0 for THRESHOLD)
  */
-<span class="fc" id="L19">public record RegisterMetricRequest(</span>
-    @NotBlank @Size(max = 100) String name,
-    @Size(max = 50) String unit,
+@SuppressWarnings(&quot;PMD.UnusedPrivateField&quot;) // The constants are used in the annotations.
+<span class="fc" id="L23">public record RegisterMetricRequest(</span>
+    @NotBlank @Size(max = 100)
+    @Pattern(regexp = NO_NUL, message = NO_NUL_MESSAGE) String name,
+    @Size(max = 50) @Pattern(regexp = NO_NUL, message = NO_NUL_MESSAGE) String unit,
     @NotNull DetectionMethod method,
     Map&lt;String, Double&gt; params,
     Integer warmUpSamples) {
+
+  private static final String NO_NUL = &quot;[^\\x00]*&quot;;
+  private static final String NO_NUL_MESSAGE = &quot;must not contain the NUL character&quot;;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
